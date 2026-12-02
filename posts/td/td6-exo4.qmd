@@ -37,7 +37,7 @@ custom-callout:
 {{< include ./../../_extensions/conditionnal.qmd >}}
 {{< include ./../../_extensions/r-wasm/live/_knitr.qmd >}}
 
-On considère les données `break`. 
+On considère les données [`break`](./../../data/break.csv). 
 Ce jeu de données, de taille $n = 33$, comporte trois variables ayant trait
 à l’état d’une automobile :
 
@@ -56,6 +56,23 @@ de chaque variable si nécessaire.
 
 ::: answer
 
+
+On regarde le contenu du fichier `break.csv` avant de l’importer en {{< iconify logos:r-lang >}} :
+
+
+```{webr}
+#| envir: baser
+#| autorun: true
+#| edit: false
+#| echo: false
+readLines("data/break.csv", n = 5, encoding = "UTF-8") |>
+  paste0(collapse = "\n") |>
+  cat()
+```
+
+
+Il s’agit d’un fichier plat dont le séparateur est la virgule. La première ligne contient un en-tête qui indique le nom des variables.
+
 Importons le fichier de données `break.csv` en {{< iconify logos:r-lang >}} sous forme de
 `data.frame`.
 
@@ -67,9 +84,13 @@ Importons le fichier de données `break.csv` en {{< iconify logos:r-lang >}} sou
 #| autorun: true
 data_break <- read.csv(
   file = 'data/break.csv',
-  header = TRUE,
-  sep = ",",
-  colClasses = c("fault"="factor", "age"="integer", "brand"="factor") 
+  header = TRUE,                # la première ligne contient le nom des variables
+  sep = ",",                    # séparateur : virgule
+  colClasses = c(
+    "fault" = "factor",         # réponse binaire
+    "age"   = "integer",        # âge : variable quantitative
+    "brand" = "factor"          # marque : variable qualitative
+  )
 )
 data_break
 ```
@@ -81,24 +102,26 @@ data_break
 #| autorun: true
 data_break <- readr::read_delim(
   file = "data/break.csv",
+  delim = ",",                                        # séparateur : virgule
   col_types = readr::cols(
-    readr::col_factor(),
-    readr::col_integer(),
-    readr::col_factor(levels = c("0", "1", "2"))
-  ),
-  delim = ","
+    fault = readr::col_factor(),                      # réponse binaire
+    age   = readr::col_integer(),                     # âge : variable quantitative
+    brand = readr::col_factor(levels = c("0", "1", "2")) # marque : qualitative
+  )
 )
 data_break
 ```
 :::
 
 La variable $\texttt{age}$ est quantitative (l'âge de la voiture) alors que
-$\texttt{brand}$ (la marque) est qualitative. On transforme la variable $\texttt{brand}$
-en type `factor`.
+$\texttt{brand}$ (la marque) et $\texttt{fault}$ (présence d'une panne) sont
+qualitatives. On les transforme en type `factor`.
 
-Cette transformation est importante pour l'estimation de modèles par la
-suite avec la fonction `glm`. Cette transformation permet d'automatiser
-la dichotomisation de cette variable qualitative dans les modèles.
+Cette transformation est importante pour l'estimation des modèles par la
+suite avec la fonction `glm` : une variable de type `factor` est traitée
+automatiquement comme catégorielle (ses modalités sont dichotomisées dans
+le modèle) et une réponse de type `factor` à deux modalités est traitée
+comme une réponse binaire.
 
 :::
 
@@ -122,11 +145,11 @@ et entre $\texttt{fault}$ et $\texttt{brand}$ d’autre part.
 #| envir: baser
 #| autorun: true
 boxplot(
-  age ~ fault, 
-  data = data_break, 
-  col = "#F2F2F2", 
-  names = c("N'a pas connu de panne", "A connu une panne"), 
-  xlab = "", 
+  age ~ fault,
+  data = data_break,
+  col = "#F2F2F2",
+  names = c("N'a pas connu de panne", "A connu une panne"),
+  xlab = "",
   ylab = "Âge"
 )
 ```
@@ -138,7 +161,7 @@ boxplot(
 #| autorun: true
 ggplot2::ggplot(
   data = data_break,
-  mapping = ggplot2::aes(x=fault, y=age,)
+  mapping = ggplot2::aes(x = fault, y = age)
 ) +
   ggplot2::geom_boxplot(fill='#F2F2F2') +
   ggplot2::labs(x=NULL, y="Âge") +
@@ -147,12 +170,12 @@ ggplot2::ggplot(
 ```
 :::
 
-Le lien entre l'âge de la voiture et la présence de panne n'est pas très
-clair sur ce diagramme en boîte. On remarque seulement que les voitures
-plus agées ont connu des pannes. On observe également la forte variance
-d'âge des voitures connaissant des pannes contrairement aux autres. On
-peut poursuivre l'analyse graphique pour mieux comprendre ces
-différences d'âges pour les voiture en panne.
+Sur ce diagramme en boîte, le lien entre l'âge de la voiture et la
+survenue d'une panne n'est pas très net. On remarque seulement que les
+voitures les plus âgées ont connu des pannes, et que les âges des
+voitures en panne sont beaucoup plus dispersés que ceux des voitures
+sans panne. On poursuit donc l'analyse graphique pour mieux comprendre
+ce rôle de l'âge.
 
 ::: {.panel-tabset group="language"}
 #### Base R
@@ -223,11 +246,11 @@ généralement cette courbe en 3 phases.
     panne relativement important, mais en décroissance, correspondant à
     l'élimination des défauts de jeunesse et au rodage.
 -   La deuxième période de "vie utile" se caractérise par un taux de
-    panne faible et constant. Les différents composants ont prouvés leur
+    panne faible et constant. Les différents composants ont prouvé leur
     robustesse aux défauts de jeunesse, l'équipement est dans sa phase
     de maturité.
--   La dernière période est celle du vieillissement et d'usure. La
-    proportion de panne croit avec le temps.
+-   La dernière période est celle du vieillissement et d'usure. Le taux
+    de panne croît avec le temps.
 
 **Lien entre $\texttt{fault}$ et $\texttt{brand}$**
 
@@ -265,7 +288,11 @@ ggplot2::ggplot(
   mapping = ggplot2::aes(x = brand, fill = fault, by = brand
 )) +
   ggplot2::geom_bar(position = "fill") +
-  ggplot2::geom_text(aes(label = after_stat(count)), stat = "count", position= position_fill(vjust = 0.5)) +
+  ggplot2::geom_text(
+    mapping = ggplot2::aes(label = ggplot2::after_stat(count)),
+    stat = "count",
+    position = ggplot2::position_fill(vjust = 0.5)
+  ) +
   ggplot2::labs(x = "Marque", y = "Proportion") +
   ggplot2::scale_fill_manual(
     values = c("1"="#F24B4B", "0"="#949FA6"),
@@ -307,8 +334,8 @@ explicatives à notre disposition en utilisant la fonction `glm`.
 #| envir: baser
 #| autorun: true
 modele_q3 <- glm(
-  formula = fault ~ age+brand,
-  family = binomial(link='logit'),
+  formula = fault ~ age + brand,        # variables explicatives
+  family = binomial(link = "logit"),    # régression logistique
   data = data_break
 )
 summary(modele_q3)
@@ -320,17 +347,17 @@ summary(modele_q3)
 #| envir: tdv
 #| autorun: true
 modele_q3 <- glm(
-  formula = fault ~ age+brand,
-  family = binomial(link='logit'),
+  formula = fault ~ age + brand,        # variables explicatives
+  family = binomial(link = "logit"),    # régression logistique
   data = data_break
 )
 summary(modele_q3)
 ```
 :::
 
-La variable indiquant la présence de panne pour le véhicule
-conditionnellement à l'âge et la suit une loi de Bernoulli de paramètre
-dépendant de l'âge et de la marque du véhicule.
+On modélise la présence d'une panne : conditionnellement à l'âge et à
+la marque du véhicule, la variable $\texttt{fault}$ suit une loi de
+Bernoulli dont le paramètre dépend de l'âge et de la marque du véhicule.
 
 Mathématiquement, le modèle logistique estimé s'écrit :
 $$\texttt{fault}|(\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}}) \sim \mathcal{B}(p(x_{\texttt{age}},x_{\texttt{brand}}))$$
@@ -343,7 +370,7 @@ Pour intégrer une variable explicative catégorielle dans un modèle
 statististique comme ici $\texttt{brand}$, on "dichotomise" la variable,
 c'est-à-dire qu'on transforme chaque modalité en une nouvelle variable
 indicatrice de la présence de cette modalité. Comme la variable $\texttt{brand}$
-comporte 3 modalités $\{0,1,2\}$. On peut faire apparaitre 3 indiatrices
+comporte 3 modalités $\{0,1,2\}$, on peut faire apparaître 3 indicatrices
 dans l'expression du modèle :
 $\beta_{20}\mathbb{1}_{x_\texttt{brand}=0}+\beta_{21}\mathbb{1}_{x_\texttt{brand}=1}+ \beta_{22}\mathbb{1}_{x_\texttt{brand}=2}$.
 
@@ -353,8 +380,8 @@ $\beta_{22}$ car on a toujours
 $\mathbb{1}_{\texttt{brand}=0}+\mathbb{1}_{\texttt{brand}=1}+\mathbb{1}_{\texttt{brand}=2}=1$.
 Ici la fonction `glm` a choisi d'imposer $\beta_{20}=0$.
 
-Si on détaille l'expression du modèle par marque comme demandée dans
-l'enoncé, on a:
+Détailons l'expression du modèle par marque, comme demandé dans
+l'énoncé :
 
 $$
 \begin{align*}
@@ -364,9 +391,19 @@ $$
 \end{align*}
 $$
 
-Le coefficient $\beta_{21}$ (respectivement $\beta_{22})$ s'interprètent
-comme l'effet propre de la marque marque 1 (resp. 2) par rapport à la
+Le coefficient $\beta_{21}$ (respectivement $\beta_{22}$) s'interprète
+comme l'effet propre de la marque 1 (respectivement 2) par rapport à la
 marque de référence 0.
+
+En remplaçant les coefficients par leurs estimations (première colonne
+de la sortie de `summary`), le modèle estimé s'écrit :
+
+$$
+\textrm{logit}(\widehat{p}(x_{\texttt{age}},x_{\texttt{brand}}))
+= 0.47808 + 0.01388\,x_{\texttt{age}}
+- 0.41941\,\mathbb{1}_{x_{\texttt{brand}}=1}
+- 1.45608\,\mathbb{1}_{x_{\texttt{brand}}=2}
+$$
 
 ::: {.callout-note collapse="true"}
 ### Remarque
@@ -375,7 +412,7 @@ On peut définir les contraintes si on ne souhaite pas conserver le choix
 par défaut de la méthode `glm`. On peut alors utiliser le paramètre
 `contrasts`.
 
-On pourait, par exemple, choisir la deuxième modalité (i.e.
+On pourrait, par exemple, choisir la deuxième modalité (i.e.
 `brand=1`) comme référence :
 
 ::: {.panel-tabset group="language"}
@@ -385,7 +422,7 @@ On pourait, par exemple, choisir la deuxième modalité (i.e.
 #| envir: baser
 #| autorun: true
 modele_q3_bis <- glm(
-  formula = fault ~ age +brand,
+  formula = fault ~ age + brand,
   family = binomial(link = 'logit'),
   contrasts =  list(brand = contr.treatment(sort(levels(data_break$brand)), base =2)),
   data = data_break
@@ -399,7 +436,7 @@ summary(modele_q3_bis)
 #| envir: tdv
 #| autorun: true
 modele_q3_bis <- glm(
-  formula = fault ~ age +brand,
+  formula = fault ~ age + brand,
   family = binomial(link = 'logit'),
   contrasts =  list(brand = contr.treatment(sort(levels(data_break$brand)), base =2)),
   data = data_break
@@ -451,8 +488,8 @@ summary(modele_q3_ter)
 ```
 :::
 
-Attention ici, le nommage n'est pas variables indicatrices dans la
-sortie peut être une source d'erreur d'interprétation car 1 et 2 sont
+Attention : le nommage des variables de contraste dans la sortie peut
+être une source d'erreur d'interprétation car 1 et 2 sont
 aussi des modalités de la variable $\texttt{brand}$. La variable `brand1`
 correspond à la première variable de contraste pour $\texttt{brand}$ et non à une
 indicatrice la marque 1. On peut s'en convaincre en renommant les
@@ -464,12 +501,13 @@ $$
 \begin{align*}
 \textrm{logit}(\mathbb{P}(\texttt{fault}=1 | \texttt{age}&=x_{\texttt{age}},\texttt{brand}=0))=\gamma_0+\beta_1x_\texttt{age} + \gamma_{21}  \\
 \textrm{logit}(\mathbb{P}(\texttt{fault}=1 | \texttt{age}&=x_{\texttt{age}},\texttt{brand}=1))=\gamma_0+\beta_1x_\texttt{age} + \gamma_{22}\\
-\textrm{logit}(\mathbb{P}(\texttt{fault}=1 | \texttt{age}&=x_{\texttt{age}},\texttt{brand}=2))=\gamma_0+\beta_1x_\texttt{age}  - \gamma_{22} - \gamma_{22} \\
+\textrm{logit}(\mathbb{P}(\texttt{fault}=1 | \texttt{age}&=x_{\texttt{age}},\texttt{brand}=2))=\gamma_0+\beta_1x_\texttt{age} - \gamma_{21} - \gamma_{22} \\
 \end{align*}
 $$
 
-L'intéret de cette modélisation est de raisonner par rapport au cas
-moyen
+L'intérêt de cette paramétrisation est de raisonner par rapport au cas
+moyen (la contrainte de sommation à zéro fait que $\gamma_0$ est la moyenne
+des logits sur les trois marques, à âge fixé) :
 $$\gamma_0=\frac{\sum\limits_{i=0}^2 \textrm{logit}(\mathbb{P}(\texttt{fault}=1 | \texttt{age}=0,\texttt{brand}=i))}{3}$$
 
 Le choix de contraintes/contrastes est simplement un choix de
@@ -482,7 +520,7 @@ mêmes car on a :
 $$
 \begin{align*}
 \hat{\beta}_0 &= \hat{\alpha}_0 + \hat{\alpha}_{20} &&= \hat{\gamma}_0+ \hat{\gamma}_{21} &&&= 0.47808\\
-\hat{\beta}_0+\hat{\beta}_{21} &= \hat{\alpha}_0  &&= \hat{\gamma}_0+ \hat{\gamma}_{22} &&&= -0.05867 \\
+\hat{\beta}_0+\hat{\beta}_{21} &= \hat{\alpha}_0  &&= \hat{\gamma}_0+ \hat{\gamma}_{22} &&&= 0.05867 \\
 \hat{\beta}_0+\hat{\beta}_{22} &=  \hat{\alpha}_0 + \hat{\alpha}_{21} &&= \hat{\gamma}_0- \hat{\gamma}_{21}-\hat{\gamma}_{22} &&&= -0.978 \\
 \end{align*}
 $$
@@ -501,31 +539,43 @@ Analyser la qualité globale du modèle.
 ::: answer
 
 Pour évaluer la pertinence du modèle, on peut réaliser un test de
-rapport de vraisemblance entre le modèle et le modèle nul.
+rapport de vraisemblance entre le modèle complet et le modèle nul.
 
-L'hypothèse nulle $H_0$ est $\beta_1=\beta_{21}=\beta_{22}=0$
+L'hypothèse nulle de non-pertinence globale des variables explicatives
+est $H_0:\ \beta_1=\beta_{21}=\beta_{22}=0$.
 
-Sous $H_0$, la statitique de test du rapport de vraisemblance :
-$$ -2 \ln\left(\frac{L_n^{(\textrm{nul})}}{L_n(\widehat{\beta_n})}\right) \sim \chi^2(d-1)$$
+Sous $H_0$, la statistique de test du rapport de vraisemblance suit
+asymptotiquement (pour $n$ grand) une loi du $\chi^2$ :
+$$ -2 \ln\left(\frac{L_n^{(\textrm{nul})}}{L_n(\widehat{\beta_n})}\right) \underset{H_0}{\overset{a}{\sim}} \chi^2(d-1)$$
 
 avec :
 
--   $L_n^{(\textrm{nul})}$ : la vraisemblance du modèle nul (i.e. ou la
-    probabilité d'avoir une panne ne dépend pas d'autres variables)
+-   $L_n^{(\textrm{nul})}$ : la vraisemblance du modèle nul (i.e. le
+    modèle ne contenant que la constante : la probabilité de panne ne
+    dépend d'aucune variable explicative)
 -   $L_n(\widehat{\beta_n})$ : la vraisemblance du modèle complet (tel
     que décrit dans la question 3)
+-   $L_n^{(\textrm{sat})}$ : la vraisemblance du modèle saturé (modèle
+    comportant un paramètre par observation, qui ajuste parfaitement
+    les données)
 -   $d$ : le nombre de coefficients à estimer dans le modèle complet
 
-La valeur de cette statististique de test peut être calculé facilement à
-partir des sorties ci-dessus (il s'agit de
-$\texttt{Null deviance}-\texttt{Residual deviance}$ car : 
+La valeur de cette statistique de test se calcule facilement à partir
+des sorties ci-dessus : il s'agit de la différence
+$\texttt{Null deviance}-\texttt{Residual deviance}$, car :
 
 $$
 \begin{align*}
-\texttt{Null deviance}&=-2\ln\left(\frac{L_n^{(\textrm{nul})}}{L_n^{(sat)}}\right) \\
-\texttt{Residual deviance}&=-2\ln\left(\frac{L_n(\widehat{\beta_n})}{L_n^{(sat)}}\right)
+\texttt{Null deviance}&=-2\ln\left(\frac{L_n^{(\textrm{nul})}}{L_n^{(\textrm{sat})}}\right) \\
+\texttt{Residual deviance}&=-2\ln\left(\frac{L_n(\widehat{\beta_n})}{L_n^{(\textrm{sat})}}\right)
 \end{align*}
 $$
+
+La différence de ces deux déviances élimine $L_n^{(\textrm{sat})}$ et
+redonne bien la statistique du rapport de vraisemblance. Ici, le modèle
+complet comporte $d=4$ coefficients estimés (la constante, l'âge et les
+deux indicatrices de marque) : la statistique de test suit donc
+asymptotiquement une loi du $\chi^2$ à $d-1=3$ degrés de liberté.
 
 On a :
 
@@ -535,8 +585,11 @@ On a :
 ```{webr}
 #| envir: baser
 #| autorun: true
-modele_q3$null.deviance-modele_q3$deviance
-qchisq(0.95,3)
+# Statistique de test : différence des déviances
+modele_q3$null.deviance - modele_q3$deviance   # 2.215
+
+# Quantile d'ordre 0.95 de la loi du chi-deux à 3 degrés de liberté
+qchisq(p = 0.95, df = 3)                       # 7.815
 ```
 
 ### Tidyverse
@@ -544,14 +597,17 @@ qchisq(0.95,3)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-modele_q3$null.deviance-modele_q3$deviance
-qchisq(0.95,3)
+# Statistique de test : différence des déviances
+modele_q3$null.deviance - modele_q3$deviance   # 2.215
+
+# Quantile d'ordre 0.95 de la loi du chi-deux à 3 degrés de liberté
+qchisq(p = 0.95, df = 3)                       # 7.815
 ```
 :::
 
-Le quantile 0.95 d'une $\chi^2$ à 3 degrés de liberté est supérieur à la
-statistique de test. On ne rejette pas l'hypothèse nulle pour un risque
-de première espèce $\alpha=0.05$.
+La statistique de test vaut 2.215, très inférieure au quantile à 95 %
+de la loi du $\chi^2$ à 3 degrés de liberté (7.815). On ne rejette donc
+pas l'hypothèse nulle pour un risque de première espèce $\alpha=0.05$.
 
 On pouvait faire ce test en {{< iconify logos:r-lang >}} directement avec l'instruction `anova`.
 
@@ -562,7 +618,7 @@ On pouvait faire ce test en {{< iconify logos:r-lang >}} directement avec l'inst
 #| envir: baser
 #| autorun: true
 anova(
-  glm(formula = fault ~ 1, family = binomial(),  data = data_break),
+  glm(formula = fault ~ 1, family = binomial(), data = data_break),
   modele_q3,
   test = 'Chisq'
 )
@@ -574,15 +630,17 @@ anova(
 #| envir: tdv
 #| autorun: true
 anova(
-  glm(formula = fault ~ 1, family = binomial(),  data = data_break),
+  glm(formula = fault ~ 1, family = binomial(), data = data_break),
   modele_q3,
   test = 'Chisq'
 )
 ```
 :::
 
-Ce qui donne également une $\textit{p-value}$ de 0.529. Le modèle n'est
-donc globalement pas significatif.
+Ce test donne également une $\textit{p-value}$ de 0.529, ce qui confirme
+le résultat précédent. Le modèle n'est donc globalement pas
+significatif : l'âge et la marque, pris conjointement, n'apportent pas
+d'amélioration significative par rapport au modèle nul.
 
 :::
 
@@ -638,11 +696,14 @@ summary(modele_q5)
 ```
 :::
 
-Ce modèle ne semble pas beaucoup mieux. La variable $\texttt{age}$ n'est pas
-significative dans ce modèle pour un seuil d'erreur de 5 %. Le fait que
-la variable $\texttt{age}$ ne soit pas significative dans le modèle est
-surprenant, en général les voitures plus anciennes ont plus de risque de
-tomber en panne.
+Ce modèle ne semble pas meilleur que le précédent. La variable
+$\texttt{age}$ n'est pas significative au seuil de 5 %
+($\textit{p-value}$ = 0.730) et la déviance résiduelle (45.598) est
+quasiment identique à celle du modèle nul (45.717). Ce résultat est
+surprenant : en général, les voitures plus anciennes ont un risque de
+panne plus élevé. Cela suggère que l'effet de l'âge n'est pas
+correctement capturé par un simple terme linéaire (voir question
+suivante).
 
 :::
 
@@ -700,7 +761,8 @@ summary(modele_q6)
 ```
 :::
 
-On peut réaliser un test de significativé globale de déviance.
+On peut réaliser un test de significativité globale du modèle par
+rapport au modèle nul (test de déviance).
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -709,7 +771,7 @@ On peut réaliser un test de significativé globale de déviance.
 #| envir: baser
 #| autorun: true
 anova(
-  glm(formula = fault ~ 1, family = binomial(),  data = data_break),
+  glm(formula = fault ~ 1, family = binomial(), data = data_break),
   modele_q6,
   test = 'Chisq'
 )
@@ -721,16 +783,29 @@ anova(
 #| envir: tdv
 #| autorun: true
 anova(
-  glm(formula = fault ~ 1, family = binomial(),  data = data_break),
+  glm(formula = fault ~ 1, family = binomial(), data = data_break),
   modele_q6,
   test = 'Chisq'
 )
 ```
 :::
 
-On rejette l'hypothèse nulle de globalité de tous les coefficients en
-dehors de la constante au seuil 5 % car la $\textit{p-value}$ est inférieure à 0,05.
-Le modèle est significatif cette fois-ci.
+On rejette l'hypothèse nulle de nullité de tous les coefficients (hors
+constante) au seuil de 5 % car la $\textit{p-value}$ vaut 0.004, valeur
+inférieure à 0.05 : le modèle est significatif cette fois-ci.
+
+Le modèle estimé s'écrit :
+
+$$\textrm{logit}(\widehat{p}) = 4.678 - 2.073\,x_{\texttt{age}} + 0.179\,x_{\texttt{age}}^2 - 0.217\,\mathbb{1}_{x_{\texttt{brand}}=1} - 1.093\,\mathbb{1}_{x_{\texttt{brand}}=2}$$
+
+Les coefficients associés à $\texttt{age}$ et $\texttt{age}^2$ sont
+significatifs ($\textit{p-values}$ de 0.012 et 0.017) : le prédicteur
+linéaire est une parabole convexe dont le minimum est atteint pour
+$x_{\texttt{age}} = 2.073/(2 \times 0.179) \approx 5.8$ ans. La probabilité
+de panne estimée est donc élevée en début de vie (défauts de jeunesse)
+et en fin de vie (usure), et faible entre les deux : c'est cohérent
+avec la courbe en baignoire observée à la question 2. En revanche, les
+coefficients associés à la marque restent non significatifs.
 
 ::: {.callout-note}
 ### Intérêt du terme quadratique
@@ -765,7 +840,7 @@ plot(
 cols <- c("0" = "black", "1" = "red", "2" = "blue")
 
 
-# Ajout des autres marques
+# Ajout des courbes de probabilité estimée pour chaque marque
 for (b in c("0", "1", "2")) {
   dat <- fake_data[fake_data$brand == b, ]
   lines(dat$age, dat$p_hat, col = cols[b], lwd = 2)
@@ -814,20 +889,19 @@ ggplot2::ggplot(
 Que vaut l’odds ratio associé à la marque "2" par rapport à la marque "0" de la
 variable $\texttt{brand}$ ? Interpréter cette valeur et donner un intervalle de
 confiance à 95 % autour de cette estimation. L’inclusion de la variable $\texttt{brand}$
-dans le modèle est-il pertinent ?
+dans le modèle est-elle pertinente ?
 
 ::: {.content-visible when-meta="is_answer_print_7"}
 
 ::: answer
 
-L'odds d'avoir une panne
-$\texttt{fault}=1|(\texttt{fault}|(\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}})$
-est :
+L'odds d'avoir une panne pour un véhicule d'âge
+$x_{\texttt{age}}$ et de marque $x_{\texttt{brand}}$ est :
 
 $$
 \begin{align*}
-\texttt{odds}(x_{\texttt{age}}, x_{\texttt{brand}}) &= \frac{\mathbb{P}(\texttt{fault}=1|(\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}}))}{1-\mathbb{P}(\texttt{fault}=1|(\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}}))} \\
-&= \exp(\textrm{logit}(\mathbb{P}(\texttt{fault}=1|(\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}}))))
+\texttt{odds}(x_{\texttt{age}}, x_{\texttt{brand}}) &= \frac{\mathbb{P}(\texttt{fault}=1|\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}})}{1-\mathbb{P}(\texttt{fault}=1|\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}})} \\
+&= \exp(\textrm{logit}(\mathbb{P}(\texttt{fault}=1|\texttt{age}=x_{\texttt{age}},\texttt{brand}=x_{\texttt{brand}})))
 \end{align*}
 $$
 
@@ -848,7 +922,7 @@ On peut estimer cet odds-ratio avec $\exp(\hat{\beta}_{32})$.
 ```{webr}
 #| envir: baser
 #| autorun: true
-exp(modele_q6$coefficients[5])
+exp(coef(modele_q6)["brand2"])  # odds-ratio marque 2 vs marque 0
 ```
 
 ### Tidyverse
@@ -856,14 +930,16 @@ exp(modele_q6$coefficients[5])
 ```{webr}
 #| envir: tdv
 #| autorun: true
-exp(modele_q6$coefficients[5])
+exp(coef(modele_q6)["brand2"])  # odds-ratio marque 2 vs marque 0
 ```
 :::
 
 On peut interpréter ce coefficient comme suit :
 
-> Toutes choses égales par ailleurs, la cote d'avoir une panne pour une
-> voiture de marque 2 est 3 fois plus faible que pour la marque 0.
+> Toutes choses égales par ailleurs (à âge égal), la cote (odds)
+> d'avoir une panne d'une voiture de marque 2 vaut
+> $\exp(\widehat{\beta}_{32}) \approx 0.34$, soit près de 3 fois moins
+> que celle d'une voiture de marque 0.
 
 ::: {.callout-warning mode="simple"}
 ### Un odds-ratio n'est pas un rapport de risque
@@ -895,6 +971,7 @@ obtenir avec `confint`.
 ```{webr}
 #| envir: baser
 #| autorun: true
+# Intervalle de confiance à 95 % de l'odds-ratio (méthode de Wald)
 exp(confint.default(modele_q6, parm = "brand2"))
 ```
 
@@ -903,22 +980,27 @@ exp(confint.default(modele_q6, parm = "brand2"))
 ```{webr}
 #| envir: tdv
 #| autorun: true
+# Intervalle de confiance à 95 % de l'odds-ratio (méthode de Wald)
 exp(confint.default(modele_q6, parm = "brand2"))
 ```
 :::
 
-Comme 1 appartient l'intervalle de confiance à 95 %, cet odds-ratio
-n'est pas significativement différent de 1 compte tenu des données
-disponibles.
+Comme la valeur 1 appartient à l'intervalle de confiance à 95 %
+([0.028 ; 3.97]), cet odds-ratio n'est pas significativement différent
+de 1 compte tenu des données disponibles.
 
-Pour tester, globalement la significativité de $\texttt{brand}$, on peut faire un
-test de déviance pour des modèles emboités. L'hypothèse nulle est
-$H_0: \ \beta_{31}=\beta_{32}=0$.
+Pour tester globalement la significativité de la variable
+$\texttt{brand}$, on peut effectuer un test de déviance entre deux
+modèles emboîtés. L'hypothèse nulle est
+$H_0: \ \beta_{31}=\beta_{32}=0$ (effet nul des deux indicatrices de
+marque), où $D_{H_0}$ désigne la déviance du modèle sans $\texttt{brand}$
+et $D_{H_1}$ celle du modèle complet.
 
-Sous $H_0$,
+Sous $H_0$, cette statistique suit asymptotiquement une loi du $\chi^2$
+à 2 degrés de liberté :
+$$ D_{H_0} - D_{H_1} \underset{H_0}{\overset{a}{\sim}} \chi^2(2)$$
 
-$$ D_{H_0} - D_{H_1} \underset{H_0}{\sim} \chi^2(2)$$ On ne rejette pas
-l'hypothèse nulle ici car on a :
+On ne rejette pas l'hypothèse nulle ici :
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -926,12 +1008,16 @@ l'hypothèse nulle ici car on a :
 ```{webr}
 #| envir: baser
 #| autorun: true
-glm(
-  formula = (as.numeric(fault) - 1) ~ age + I(age**2),
-  family = binomial(link='logit'),
+# Modèle sans brand (modèle sous H0), puis différence des déviances
+modele_sans_brand <- glm(
+  formula = fault ~ age + I(age**2),
+  family = binomial(link = "logit"),
   data = data_break
-)$deviance-modele_q6$deviance
-qchisq(p = 0.95, df = 2)
+)
+modele_sans_brand$deviance - modele_q6$deviance   # 0.897
+
+# Quantile d'ordre 0.95 de la loi du chi-deux à 2 degrés de liberté
+qchisq(p = 0.95, df = 2)                          # 5.991
 ```
 
 ### Tidyverse
@@ -939,16 +1025,24 @@ qchisq(p = 0.95, df = 2)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-glm(
-  formula = (as.numeric(fault) - 1) ~ age + I(age**2),
-  family = binomial(link='logit'),
+# Modèle sans brand (modèle sous H0), puis différence des déviances
+modele_sans_brand <- glm(
+  formula = fault ~ age + I(age**2),
+  family = binomial(link = "logit"),
   data = data_break
-)$deviance-modele_q6$deviance
-qchisq(p = 0.95, df = 2)
+)
+modele_sans_brand$deviance - modele_q6$deviance   # 0.897
+
+# Quantile d'ordre 0.95 de la loi du chi-deux à 2 degrés de liberté
+qchisq(p = 0.95, df = 2)                          # 5.991
 ```
 :::
 
-La variable $\texttt{brand}$ ne semble pas être significative.
+La statistique de test (0.897) est très inférieure au quantile à 95 %
+du $\chi^2$ à 2 degrés de liberté (5.991) et la $p$-value vaut 0.639 :
+on ne rejette pas $H_0$. La variable $\texttt{brand}$ n'apporte donc pas
+d'amélioration significative au modèle comportant l'effet quadratique
+de l'âge : au vu de ces données, son inclusion n'est pas pertinente.
 
 On pouvait également faire ce test plus rapidement avec `anova`.
 

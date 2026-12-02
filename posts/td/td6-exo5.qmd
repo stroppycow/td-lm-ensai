@@ -40,7 +40,7 @@ custom-callout:
 {{< include ./../../_extensions/r-wasm/live/_knitr.qmd >}}
 
 On considère les données `mental`, contenues dans le fichier
-`Mental.txt`. Ce jeu de données, de taille $n = 40$,
+[`Mental.txt`](./../../data/Mental.txt). Ce jeu de données, de taille $n = 40$,
 est extrait d’une étude sur la santé mentale d’adultes vivant dans le comté américain
 d’Alachua, en Floride. Il contient trois variables :
 
@@ -66,6 +66,22 @@ Changer leur classe sous {{< iconify logos:r-lang >}} si besoin.
 
 ::: answer
 
+On regarde le contenu du fichier `Mental.txt` avant de l’importer en {{< iconify logos:r-lang >}} :
+
+
+```{webr}
+#| envir: baser
+#| autorun: true
+#| edit: false
+#| echo: false
+readLines("data/Mental.txt", n = 5, encoding = "UTF-8") |>
+  paste0(collapse = "\n") |>
+  cat()
+```
+
+Il s’agit d’un fichier plat dont le séparateur est l’espace et dans lequel les valeurs non numériques sont entourées de guillemets droits doubles (`"`). La première ligne contient un en-tête qui indique le nom des variables.
+
+
 Importons le fichier de données `Mental.txt` en {{< iconify logos:r-lang >}} sous forme de
 `data.frame`.
 
@@ -77,10 +93,15 @@ Importons le fichier de données `Mental.txt` en {{< iconify logos:r-lang >}} so
 #| autorun: true
 data_mental <- read.csv(
   file = 'data/Mental.txt',
-  sep = " ",
+  sep = " ",                     # séparateur : espace
   header = TRUE,
-  colClasses = c("factor", "integer", "integer")
+  colClasses = c(
+    "impair" = "factor",         # état mental : qualitative ordinale
+    "ses"    = "integer",        # statut socio-économique : binaire 0/1
+    "life"   = "integer"         # score de troubles : quantitative
+  )
 )
+# impair est ordinale : on la convertit en facteur ordonné
 data_mental$impair <- as.ordered(data_mental$impair)
 data_mental
 ```
@@ -92,20 +113,23 @@ data_mental
 #| autorun: true
 data_mental <- readr::read_delim(
   file = "data/Mental.txt",
+  delim = " ",                                   # séparateur : espace
   col_types = readr::cols(
-    readr::col_factor(levels = c("1", "2", "3", "4"), ordered = TRUE),
-    readr::col_integer(),
-    readr::col_integer()
-  ),
-  delim = " "
+    impair = readr::col_factor(levels = c("1", "2", "3", "4"),
+                               ordered = TRUE),   # qualitative ordinale
+    ses    = readr::col_integer(),                # binaire 0/1
+    life   = readr::col_integer()                 # quantitative
+  )
 )
 data_mental
 ```
 :::
 
-La variable $\texttt{ses}$ (statut socio-économique) est qualitative. On peut la
-charger comme `factor` ou comme `integer` car cette variable ne comporte
-que deux modalités.
+La variable $\texttt{ses}$ (statut socio-économique) est qualitative
+binaire : ses deux modalités, 0 et 1, codent un statut faible ou élevé.
+Elle peut donc être chargée comme `factor` ou comme `integer` : avec
+seulement deux modalités, un codage 0/1 est équivalent à une
+dichotomisation en indicatrices.
 
 À l'inverse, on peut voir la variable $\texttt{life}$ comme quantitative. On
 suppose que l'accroissement d'une unité de cette variable a du sens et
@@ -165,9 +189,9 @@ ggplot2::ggplot(
 ) +
   ggplot2::geom_bar(position = "fill") +
   ggplot2::geom_text(
-    mapping = ggplot2::aes(label = after_stat(count)),
+    mapping = ggplot2::aes(label = ggplot2::after_stat(count)),
     stat = "count",
-    position = position_fill(vjust = 0.5)
+    position = ggplot2::position_fill(vjust = 0.5)
   ) +
   ggplot2::labs(x = "Proportion", y = "État mental") +
   ggplot2::scale_fill_manual(
@@ -180,6 +204,14 @@ ggplot2::ggplot(
 ```
 :::
 
+Les personnes de statut socio-économique élevé semblent plus
+fréquemment en bonne santé mentale : elles représentent 67 % des
+individus des modalités 1 et 2 de $\texttt{impair}$, contre 29 % pour la
+modalité 3 et 44 % pour la modalité 4. Le lien semble négatif mais
+n'est pas parfaitement monotone, et les effectifs par cellule sont très
+faibles (7 à 12 individus par modalité) : l'interprétation doit rester
+très prudente.
+
 **Lien entre $\texttt{life}$ et $\texttt{impair}$**
 
 ::: {.panel-tabset group="language"}
@@ -189,11 +221,11 @@ ggplot2::ggplot(
 #| envir: baser
 #| autorun: true
 boxplot(
-  life ~ impair, 
-  data = data_mental, 
-  col = "#F2F2F2", 
-  xlab = "État mental", 
-  ylab = "Score de troubles vécus life", 
+  life ~ impair,
+  data = data_mental,
+  col = "#F2F2F2",
+  xlab = "État mental",
+  ylab = "Score de troubles vécus (life)",
   border = "black"
 )
 ```
@@ -239,7 +271,9 @@ Ecrire mathématiquement ce modèle. Combien a-t-il de coefficients à estimer ?
 
 ::: answer
 
-Le modèle de régression logistique multinomial s'écrit :
+La loi conditionnelle de $\texttt{impair}$ sachant les variables
+explicatives est multinomiale. Le modèle logistique multinomial
+s'écrit :
 
 $$
 \begin{align*}
@@ -251,13 +285,17 @@ $$
 &\mathbb{P}(\texttt{impair}= 4|(\texttt{ses}=x_\texttt{ses},\texttt{life}=x_\texttt{life}))) \\
 \end{align*}
 $$
-On estime les rapports en prennant une des modalités comme référence (par défaut, {{< iconify logos:r-lang >}} choisit la première c'est à dire la modalité $\texttt{impair}=1$):
+On modélise les rapports de cotes par rapport à une modalité de
+référence (par défaut, R choisit la première, c'est-à-dire la modalité
+$\texttt{impair}=1$) :
 
 $$
 \forall \ k \in \{2, \ 3,\ 4 \}, \ \ln\left(\frac{\mathbb{P}(\texttt{impair}= k|(\texttt{ses}=x_\texttt{ses},\texttt{life}=x_\texttt{life}))}{\mathbb{P}(\texttt{impair}= 1|(\texttt{ses}=x_\texttt{ses},\texttt{life}=x_\texttt{life}))}\right)=\alpha_0^{(k)}+\alpha_1^{(k)}x_{\texttt{ses}}+\alpha_2^{(k)}x_\texttt{life}
 $$
 
-On estime donc 9 coefficients (3 par rapport).
+Chacune des 3 équations comporte 3 coefficients (une constante et un
+coefficient par variable explicative) : le modèle comporte donc 9
+coefficients à estimer.
 
 :::
 
@@ -273,10 +311,12 @@ modalité de référence `impair=1`, et sélectionner le meilleur sous-modèle p
 
 ::: answer
 
-Nous allons estimer ce modèle, toutefois, les fonctionnalités {{< iconify logos:r-lang >}}
-de base ne permettent pas d'estimer ce modèle directement avec une fontion comme
-`lm` ou `glm`. Le cours nous invite, par exemple, à utiliser le package
-`VGAM` et la fonction `vglm` en son sein.
+Contrairement au modèle logistique binomial, ce modèle ne peut pas
+être estimé avec les fonctions de base comme `lm` ou `glm` : on
+utilise la fonction `vglm` du package `VGAM`, comme suggéré dans le
+cours. On notera que `vglm` exige une réponse en facteur **non
+ordonné** pour la famille `multinomial`, d'où la conversion
+`factor(impair, ordered = FALSE)`.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -285,8 +325,8 @@ de base ne permettent pas d'estimer ce modèle directement avec une fontion comm
 #| envir: baser
 #| autorun: true
 modele_q4_full <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ life + ses,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ life + ses,  # facteur non ordonné requis
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 summary(modele_q4_full)
@@ -298,15 +338,19 @@ summary(modele_q4_full)
 #| envir: tdv
 #| autorun: true
 modele_q4_full <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ life + ses,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ life + ses,  # facteur non ordonné requis
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 summary(modele_q4_full)
 ```
 :::
 
-On retrouve bien les 9 coefficients attendus. À première vue, la variable `ses` (statut socio-économique) ne semble pas significative.
+On retrouve bien les 9 coefficients attendus : 3 constantes et 2
+variables explicatives pour chacun des 3 rapports à la modalité de
+référence. Aucun coefficient associé à `ses` n'est significatif au
+seuil de 5 %, alors que celui associé à `life` l'est pour la modalité 4
+($p$-valeur = 0.011).
 
 On estime les sous modèles possibles :
 
@@ -317,20 +361,20 @@ On estime les sous modèles possibles :
 #| envir: baser
 #| autorun: true
 modele_q4_ses <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ ses,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ ses,  # sous-modèle avec ses uniquement
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 modele_q4_life <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ life,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ life,  # sous-modèle avec life uniquement
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 
 data.frame(
-  `Modèle`=c("Avec impair et ses", "Avec ses uniquement", "Avec life uniquement"),
-  AIC = sapply(X=c(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = AIC),
-  BIC = sapply(X=c(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = BIC)
+  `Modèle`=c("Avec life et ses", "Avec ses uniquement", "Avec life uniquement"),
+  AIC = sapply(X=list(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = AIC),
+  BIC = sapply(X=list(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = BIC)
 )
 ```
 
@@ -340,23 +384,30 @@ data.frame(
 #| envir: tdv
 #| autorun: true
 modele_q4_ses <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ ses,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ ses,  # sous-modèle avec ses uniquement
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 modele_q4_life <- VGAM::vglm(
-  formula = factor(impair, ordered = FALSE) ~ life,
-  family = VGAM::multinomial(refLevel="1"),
+  formula = factor(impair, ordered = FALSE) ~ life,  # sous-modèle avec life uniquement
+  family = VGAM::multinomial(refLevel = "1"),
   data = data_mental
 )
 
 data.frame(
   `Modèle`=c("Avec life et ses", "Avec ses uniquement", "Avec life uniquement"),
-  AIC = sapply(X=c(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = AIC),
-  BIC = sapply(X=c(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = BIC)
+  AIC = sapply(X=list(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = AIC),
+  BIC = sapply(X=list(modele_q4_full, modele_q4_ses, modele_q4_life), FUN = BIC)
 )
 ```
 :::
+
+Le modèle avec $\texttt{life}$ uniquement présente le plus petit AIC
+(113.82, contre 114.70 pour le modèle complet et 117.28 pour le modèle
+avec $\texttt{ses}$ uniquement) ; le BIC le confirme (123.95, contre 129.90
+et 127.42). Le meilleur sous-modèle est donc celui qui ne conserve que
+$\texttt{life}$, ce qui est cohérent avec la sortie de `summary` du modèle
+complet : aucun coefficient associé à $\texttt{ses}$ n'y est significatif.
 
 :::
 
@@ -375,10 +426,10 @@ Combien ce modèle a-t-il de coefficients ?
 
 ::: answer
 
-La loi décrivant l'état mental d'un individu conditionnellement à son
-statut économique ($\texttt{ses}$) et le nombre et l'intensité des
-bouleversements qu'il a connu au cours des trois dernières années
-($\texttt{life}$) est une loi de multinomiale.
+La loi décrivant l'état mental d'un individu, conditionnellement à son
+statut socio-économique ($\texttt{ses}$) et au nombre et à l'intensité des
+bouleversements qu'il a connus au cours des trois dernières années
+($\texttt{life}$), est une loi multinomiale.
 
 Le modèle de régression logistique cumulatif avec structure
 proportionnelle s'écrit :
@@ -400,7 +451,11 @@ $$
 \forall\ k \in \{1,2,3\}, \ \textrm{logit}\left(\mathbb{P}(\texttt{impair}\leq k | (\texttt{ses}=x_\texttt{ses},\texttt{life}=x_\texttt{life}))\right) = \beta_0^{(k)}+\beta_1x_{\texttt{ses}}+\beta_2x_\texttt{life}
 $$
 
-Il y a 5 paramètres à estimer : $\beta_0^{(1)}$, $\beta_0^{(2)}$,
+Les trois constantes $\beta_0^{(k)}$ peuvent différer d'un seuil $k$ à
+l'autre, mais les coefficients $\beta_1$ et $\beta_2$ sont communs aux
+trois probabilités cumulées : c'est l'hypothèse d'odds proportionnels
+(l'effet d'une variable explicative ne dépend pas du seuil $k$). Il y a
+donc 5 paramètres à estimer : $\beta_0^{(1)}$, $\beta_0^{(2)}$,
 $\beta_0^{(3)}$, $\beta_1$ et $\beta_2$.
 
 :::
@@ -447,9 +502,20 @@ summary(modele_q6)
 ```
 :::
 
-On peut lire les valeurs des 5 coefficients attendus dans la colonne
-`Estimate` (3 pour les constantes de chaque probabilité cumulée et 2
-associées à chaque régresseur).
+On retrouve bien les 5 coefficients attendus dans la colonne
+`Estimate` : les 3 constantes de chaque probabilité cumulée,
+croissantes comme il se doit
+($\widehat{\beta}_0^{(1)}=-0.282$, $\widehat{\beta}_0^{(2)}=1.213$,
+$\widehat{\beta}_0^{(3)}=2.209$), et les 2 coefficients de
+régresseurs communs aux trois probabilités cumulées,
+$\widehat{\beta}_1=1.111$ pour $\texttt{ses}$ et
+$\widehat{\beta}_2=-0.319$ pour $\texttt{life}$.
+
+Interprétation en termes d'odds : à $\texttt{life}$ fixé, un statut
+socio-économique élevé multiplie par $\exp(\widehat{\beta}_1) = 3.04$
+l'odds d'être dans un état de santé mental meilleur (modalités basses) ;
+à $\texttt{ses}$ fixé, chaque bouleversement supplémentaire multiplie
+cet odds par $\exp(\widehat{\beta}_2) = 0.73$.
 
 :::
 
@@ -464,11 +530,13 @@ Y a-t-il une influence du statut socio-économique sur l’état de santé menta
 
 ::: answer
 
-D'après la sortie obtenue à la [question 6](#question-6) et les p-valeur
-des tests de Wald, le coefficient $\beta_1$ est non significatif au
-seuil d'erreur 5 % mais il est significatif au seuil 10 %.
+D'après la sortie obtenue à la [question 6](#question-6), la $p$-valeur
+du test de Wald associé au coefficient $\beta_1$ vaut 0.070 : ce
+coefficient est non significatif au seuil d'erreur de 5 %, mais
+significatif au seuil de 10 %.
 
-Toutefois, l'effectif relativement faible (40 personnes), ce qui limite la puissance statistique des tests. En d’autres termes, l’absence de significativité pourrait simplement provenir d’un manque de données. Sur le plan médical, on ne peut donc pas écarter totalement l’éventuelle influence de cette variable sur l’état de santé mentale.
+Toutefois, l'effectif est relativement faible (40 personnes), ce qui
+limite la puissance statistique des tests. En d’autres termes, l’absence de significativité pourrait simplement provenir d’un manque de données. Sur le plan médical, on ne peut donc pas écarter totalement l’éventuelle influence de cette variable sur l’état de santé mentale.
 
 :::
 
@@ -491,7 +559,7 @@ Au vu de la question précédente, on peut essayer de retirer la variable $\text
 #| envir: baser
 #| autorun: true
 modele_q8 <- VGAM::vglm(
-  formula = impair ~ life,
+  formula = impair ~ life,  # modèle plus simple : sans ses
   family = VGAM::cumulative(parallel = TRUE),
   data = data_mental
 )
@@ -504,7 +572,7 @@ summary(modele_q8)
 #| envir: tdv
 #| autorun: true
 modele_q8 <- VGAM::vglm(
-  formula = impair ~ life,
+  formula = impair ~ life,  # modèle plus simple : sans ses
   family = VGAM::cumulative(parallel = TRUE),
   data = data_mental
 )
@@ -520,6 +588,7 @@ On peut faire un test de rapport de vraisemblance comparant ce modèle au modèl
 ```{webr}
 #| envir: baser
 #| autorun: true
+# test de rapport de vraisemblance : modele_q8 (sous H0) vs modele_q6
 anova(modele_q8, modele_q6, type = "I")
 ```
 
@@ -528,13 +597,21 @@ anova(modele_q8, modele_q6, type = "I")
 ```{webr}
 #| envir: tdv
 #| autorun: true
+# test de rapport de vraisemblance : modele_q8 (sous H0) vs modele_q6
 anova(modele_q8, modele_q6, type = "I")
 ```
 :::
 
-Au seuil de 5 %, on est donc amené à privilégier ce modèle plus simple.
+La statistique de test vaut 3.43 (différence des déviances) et la
+$p$-valeur associée vaut 0.064 : au seuil de 5 %, on ne rejette pas
+l'hypothèse de nullité du coefficient associé à $\texttt{ses}$. On est
+donc amené à privilégier ce modèle plus simple.
 
-Cependant, compte tenu de la p-value proche du seuil et du faible effectif de l’étude, ce choix peut être questionné.
+On notera que l'AIC est très légèrement en faveur du modèle complet
+(109.10 contre 110.53), alors que le BIC privilégie le modèle simple
+(117.28 contre 117.54). Compte tenu de la $p$-valeur proche du seuil et
+du faible effectif de l'étude, ce choix peut être questionné ; une
+expertise métier (médicale, ici) serait précieuse pour trancher.
 
 :::
 
@@ -552,7 +629,7 @@ mathématique de ce modèle, l’estimer et comparer au modèle à odds proporti
 ::: answer
 
 Le modèle de régression logistique cumulatif sans structure
-proportionnelle et sans terme d'intéraction s'écrit :
+proportionnelle et sans terme d'interaction s'écrit :
 
 $$
 \begin{align*}
@@ -604,7 +681,7 @@ summary(modele_q9)
 :::
 
 À l'image de la [question 8](#question-8), on peut faire un test du
-rapport de vraisemblance entre ces deux modèles emboités.
+rapport de vraisemblance entre ces deux modèles emboîtés.
 
 L'hypothèse nulle est
 $H_0: \gamma_1^{(1)}=\gamma_1^{(2)}=\gamma_1^{(3)}$ et
@@ -619,8 +696,11 @@ Les valeurs de la statistique de test et le quantile de comparaison sont
 ```{webr}
 #| envir: baser
 #| autorun: true
-summary(modele_q6)@criterion$deviance - summary(modele_q9)@criterion$deviance
-qchisq(0.95,4)
+# Statistique de test : différence des déviances
+modele_q6@criterion$deviance - modele_q9@criterion$deviance   # 2.349
+
+# Quantile d'ordre 0.95 du chi-deux à 4 degrés de liberté
+qchisq(0.95, df = 4)                                          # 9.488
 ```
 
 ### Tidyverse
@@ -628,19 +708,25 @@ qchisq(0.95,4)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-summary(modele_q6)@criterion$deviance - summary(modele_q9)@criterion$deviance
-qchisq(0.95,4)
+# Statistique de test : différence des déviances
+modele_q6@criterion$deviance - modele_q9@criterion$deviance   # 2.349
+
+# Quantile d'ordre 0.95 du chi-deux à 4 degrés de liberté
+qchisq(0.95, df = 4)                                          # 9.488
 ```
 :::
 
 Quatre coefficients sont contraints dans le modèle avec structure
-proportionnelle.
+proportionnelle (les trois $\gamma_1^{(k)}$ sont réduits à un seul
+coefficient, de même pour les $\gamma_2^{(k)}$) : sous $H_0$, la
+statistique de test suit donc asymptotiquement une loi du $\chi^2$ à
+4 degrés de liberté.
 
-On ne rejette pas $H_0$ car la statistique de test est inférieure au
-quantile $q_{0.95}^{\chi^2(4)}$.
-
-Ainsi, le modèle avec la structure non proportionnelle n'est pas
-significativement meilleur.
+Ici, la statistique de test vaut 2.35, très inférieure au quantile
+$q_{0.95}^{\chi^2(4)} = 9.49$ (la $p$-valeur vaut 0.672) : on ne rejette
+pas $H_0$. Le modèle avec la structure non proportionnelle n'est donc
+pas significativement meilleur : l'hypothèse d'odds proportionnels est
+compatible avec les données.
 
 ::: {.callout-note collapse="true"}
 ### Alternative avec la fonction `anova`
@@ -681,7 +767,9 @@ Conclure sur la modélisation de la variable $\texttt{impair}$.
 ::: answer
 
 
-Le modèle à odds proportionnels est le plus simple et se révèle préférable au modèle cumulatif (voir question précédente).
+Le modèle à odds proportionnels estimé à la question 6 se révèle
+préférable au modèle cumulatif sans structure proportionnelle (voir
+question précédente).
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -689,10 +777,10 @@ Le modèle à odds proportionnels est le plus simple et se révèle préférable
 ```{webr}
 #| envir: baser
 #| autorun: true
-AIC(modele_q6)
-AIC(modele_q9)
-BIC(modele_q6)
-BIC(modele_q9)
+AIC(modele_q6)   # 109.098 : modèle à odds proportionnels
+AIC(modele_q9)   # 114.749 : sans structure proportionnelle
+BIC(modele_q6)   # 117.542
+BIC(modele_q9)   # 129.949
 ```
 
 ### Tidyverse
@@ -700,14 +788,18 @@ BIC(modele_q9)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-AIC(modele_q6)
-AIC(modele_q9)
-BIC(modele_q6)
-BIC(modele_q9)
+AIC(modele_q6)   # 109.098 : modèle à odds proportionnels
+AIC(modele_q9)   # 114.749 : sans structure proportionnelle
+BIC(modele_q6)   # 117.542
+BIC(modele_q9)   # 129.949
 ```
 :::
 
-Les critères AIC et BIC confirment également qu’il est supérieur au modèle multinomial. Nous retenons donc ce modèle pour expliquer $\texttt{impair}$.
+L'AIC du modèle à odds proportionnels (109.10) est nettement inférieur
+à celui du modèle sans structure proportionnelle (114.75) et à celui du
+modèle logistique multinomial (114.70) ; le BIC le confirme (117.54,
+contre 129.95 et 129.90). Nous retenons donc ce modèle pour expliquer
+$\texttt{impair}$.
 
 Reste à décider s’il faut inclure la variable ses dans l’analyse, décision pour laquelle une expertise métier serait précieuse.
 
