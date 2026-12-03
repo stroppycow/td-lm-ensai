@@ -1237,8 +1237,11 @@ ggplot2::ggplot(
 
 ## Question 13
 
-On rappelle que sous "de bonnes conditions", l’estimateur du maximum de vraisemblance $\beta$ dans un modèle de régression logistique portant sur $p$ variables explicatives et 
-$n$ individus vérifie la convergence en loi suivante, lorsque $n \to \infty$,
+On rappelle que sous "de bonnes conditions", l'estimateur du maximum de
+vraisemblance $\widehat{\beta}$ du paramètre $\beta$, dans un modèle de
+régression logistique comportant $p$ coefficients (constante incluse) et
+estimé sur $n$ individus, vérifie la convergence en loi suivante, lorsque
+$n \to \infty$,
 
 $$
 J_n(\beta)^{1/2}\left(\widehat{\beta}-\beta\right) \overset{\mathcal{L}}{\longrightarrow} \mathcal{N}\left(0_p, I_p\right)
@@ -1268,12 +1271,30 @@ Justifier qu’une approximation asymptotique de la loi de $(\widehat{\beta}-\be
 
 ::: answer
 
-D'après la convergence en loi rappelée dans l'énoncé, on a
-approximativement :
-$$J_n(\beta)^{1/2}(\boldsymbol{\widehat{\beta}}-\boldsymbol{\beta}) \approx \mathcal{N}(0_2, I_2)$$
+Notons $Z_n = J_n(\beta)^{1/2}(\widehat{\beta}-\beta)$ : la convergence en
+loi rappelée dans l'énoncé nous dit que $Z_n$ converge vers une variable $Z$ telle que
 
-En multipliant par $J_n(\beta)^{-1/2}$ à gauche, on a :
-$$\boldsymbol{\widehat{\beta}}-\boldsymbol{\beta} \approx \mathcal{N}(0_2, J_n(\beta)^{-1})$$
+
+$$Z \sim \mathcal{N}(0_p, I_p)$$
+
+On aimerait « défaire » la multiplication par $J_n(\beta)^{1/2}$. Pour
+cela, remarquons que $J_n(\beta)$ est inversible : la matrice $W_{\beta}$
+est diagonale, avec des coefficients
+$p_{\beta}(x_i)(1-p_{\beta}(x_i))$ strictement positifs (car
+$0 < p_{\beta}(x_i) < 1$), et la matrice de design $\boldsymbol{X}$ est
+supposée de rang plein, donc $J_n(\beta) =
+\boldsymbol{X}'W_{\beta}\boldsymbol{X}$ est définie positive. Elle admet
+ainsi une racine carrée symétrique inversible $J_n(\beta)^{1/2}$, et l'on
+peut écrire exactement
+$$\widehat{\beta}-\beta = J_n(\beta)^{-1/2}\, Z_n.$$
+
+Il ne reste plus qu'à transformer la loi limite. Lorsque $Z \sim
+\mathcal{N}(0_p, I_p)$ et que $A$ est une matrice déterministe de taille
+$p \times p$, on sait que $AZ \sim \mathcal{N}(0_p, AA')$. En approchant
+$Z_n$ par sa loi limite $Z$ et en prenant $A = J_n(\beta)^{-1/2}$, qui est
+symétrique (donc $AA' = J_n(\beta)^{-1/2}J_n(\beta)^{-1/2} =
+J_n(\beta)^{-1}$), on obtient l'approximation recherchée :
+$$\widehat{\beta}-\beta \;\overset{a}{\sim}\; \mathcal{N}\left(0_p,\ J_n(\beta)^{-1}\right).$$
 
 :::
 
@@ -1469,7 +1490,7 @@ sur la normalité asymptotique de son estimateur est connu sous le nom
 de « test de Wald ».
 
 La p-valeur vaut
-$$2\left(1-F_{\mathcal{N(0,1)}}(T)\right) \quad \textrm{avec} \ T=\frac{\widehat{\beta}_1}{\widehat{\sigma_1}}$$
+$$2\left(1-F_{\mathcal{N(0,1)}}(T)\right) \quad \textrm{avec} \ T=\frac{|\widehat{\beta}_1|}{\widehat{\sigma_1}}$$
 
 ::: {.panel-tabset group="language"}
 ### Base R
