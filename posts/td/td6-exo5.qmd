@@ -53,6 +53,7 @@ la personne au cours des trois dernières années, de 0 (aucun changement) à 9
 (changements très importants).
 
 
+
 Le but de l’exercice est de modéliser la variable $\texttt{impair}$.
 
 ## Question 1
@@ -254,9 +255,7 @@ ggplot2::ggplot(
 :::
 
 Ce graphique illustre une relation empirique positive entre les
-variables $\texttt{life}$ et $\texttt{impair}$. Plus la fréquence et l'intensité des
-bouleversements vécus sont importants et plus les personnes sont dans
-une situation de mauvaise santé mentale.
+variables $\texttt{life}$ et $\texttt{impair}$. Les personnes en mauvaise santé mentale ont vécu davantage de boulversement (en intensité et en fréquence) que les autres.
 
 :::
 
@@ -514,8 +513,8 @@ $\widehat{\beta}_2=-0.319$ pour $\texttt{life}$.
 Interprétation en termes d'odds : à $\texttt{life}$ fixé, un statut
 socio-économique élevé multiplie par $\exp(\widehat{\beta}_1) = 3.04$
 l'odds d'être dans un état de santé mental meilleur (modalités basses) ;
-à $\texttt{ses}$ fixé, chaque bouleversement supplémentaire multiplie
-cet odds par $\exp(\widehat{\beta}_2) = 0.73$.
+à $\texttt{ses}$ fixé, chaque bouleversement (une unité) supplémentaire multiplie
+cet odds par $\exp(\widehat{\beta}_2) = 0.73$ (i.e. le divise par 1.4).
 
 :::
 

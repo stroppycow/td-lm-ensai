@@ -884,6 +884,8 @@ ggplot2::ggplot(
 
 :::
 
+:::
+
 ## Question 7
 
 Que vaut l’odds ratio associé à la marque "2" par rapport à la marque "0" de la
