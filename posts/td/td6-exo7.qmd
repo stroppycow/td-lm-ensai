@@ -1,5 +1,5 @@
 ---
-title: "TD 6 - Exercice 7 - Crabes fer à cheval"
+title: "TD 6 - Exercice 7 - Fourmis"
 lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
@@ -13,15 +13,14 @@ format:
 webr:
   render-df: gt-interactive
   resources:
-    - ./../../data/crabs.txt
+    - ./../../data/Fourmis.txt
   packages:
       - dplyr
       - readr
       - ggplot2
-      - GGally
+      - gridExtra
       - tidyr
       - MASS
-      - pscl
 editor: 
   mode: source
   markdown: 
@@ -39,30 +38,29 @@ custom-callout:
 ---
 
 {{< include ./../../_extensions/conditionnal.qmd >}}
-
 {{< include ./../../_extensions/r-wasm/live/_knitr.qmd >}}
 
-Le jeu de données `crabs` contient l’observation
-de 173 limules femelles (Horshoe crabs). Il s’agit d’animaux marins qui ressemblent à des
-crabes ayant une forme de fer à cheval. Pour chaque limule femelle, on relève sa couleur
-$\texttt{color}$ (codée de 1 à 4, du plus clair au plus sombre), sa largeur
-$\texttt{width}$ , son poids $\texttt{weight}$ et $\texttt{satell}$ : le nombre
-de limules mâles satellites (c’est à dire accrochés à la femelle). La
-couleur est un signe de l’âge de la limule, cette dernière ayant tendance
-à s’assombrir au cours du temps.
-
-On cherche à modéliser le nombre $\texttt{satell}$ en fonction des variables à disposition.
+Le but de l’étude est d’étudier la diversité des fourmis
+sur le site expérimental des Nourragues en Guyane Française.
+On a prélevé 1 m² de litière en plusieurs endroits de 4 forêts différentes
+(la forêt de plateau $\texttt{GPWT}$, la foret de liane $\texttt{FLWT}$,
+la foret de transition $\texttt{FTWT}$,
+et la forêt d’Inselberg $\texttt{INWT}$).
+Chaque échantillon a été pesé (variable $\texttt{Weight}$) et le nombre
+d’espèces différentes présentes dans l’échantillon a été
+relevé (variable $\texttt{Effectifs}$). Enfin les conditions de recueil
+(humides ou sèches, variable  $\texttt{Conditions}$) ont été notées pour
+tester leur influence sur la présence des fourmis.
 
 ## Question 1
 
-Mettre en oeuvre un modèle log-linéaire de Poisson et un modèle binomial négatif.
-Evaluer leur qualité. On pourra en particulier discuter de la pertinence de considérer
-la variable $\texttt{color}$ comme une variable quantitative ou un facteur.
+Importer les données sous {{< iconify logos:r-lang >}} et transformer
+les variables catégorielles en facteur.
 
 ::: {.content-visible when-meta="is_answer_print_1"}
-::: answer
+::: answer 
 
-On charge les données du fichier `crabs.txt` en {{< iconify logos:r-lang >}} sous forme de
+On charge les données du fichier `Fourmis.txt` en {{< iconify logos:r-lang >}} sous forme de
 `data.frame`.
 
 ::: {.panel-tabset group="language"}
@@ -71,14 +69,13 @@ On charge les données du fichier `crabs.txt` en {{< iconify logos:r-lang >}} so
 ```{webr}
 #| envir: baser
 #| autorun: true
-data_crabs <- read.csv(
-  file = "data/crabs.txt",
+data_fourmis <- read.csv(
+  file = 'data/Fourmis.txt',
+  sep = ",",
   header = TRUE,
-  sep = " ",
-  quote = '"',
-  colClasses = c("character", "factor", "numeric", "integer", "numeric")
+  colClasses = c("integer", "numeric", "factor", "factor")
 )
-data_crabs
+data_fourmis
 ```
 
 ### Tidyverse
@@ -86,445 +83,980 @@ data_crabs
 ```{webr}
 #| envir: tdv
 #| autorun: true
-data_crabs <- readr::read_delim(
-  file = "data/crabs.txt",
-  col_names = c("color", "width", "satell", "weight"),
+data_fourmis <- readr::read_delim(
+  file = "data/Fourmis.txt",
   col_types = readr::cols(
-    readr::col_skip(),
-    readr::col_factor(level = c("1", "2", "3", "4")),
-    readr::col_number(),
     readr::col_integer(),
-    readr::col_number()
+    readr::col_number(),
+    readr::col_factor(level = c("FLWT", "FTWT", "GPWT", "INWT")),
+    readr::col_factor(level = c("Dry", "Wet"))
   ),
-  skip = 1,
-  delim = " ",
-  quote = '"'
+  delim = ","
 )
-data_crabs
+data_fourmis
 ```
 :::
 
-Le jeu de données contient bien 173 observations de limules femelles. La
-variable cible est $\texttt{satell}$ le comptage de nombre de limules mâles
-satellite. Les potentielles variables explicatives sont la couleur
-$\texttt{color}$, $\texttt{width}$ et $\texttt{weight}$ le poids de la femelle.
+La variable $\texttt{Effectifs}$ correspondant au nombre d'espèces différentes de
+fourmis dans l'échantillon prélevé est une variable de comptage. On
+l'importe comme `integer`.
 
-La variable $\texttt{color}$ peut être vu comme catégorielle dans ce cas on
-s'intéressera à l'effet de passer d'une modalité à une autre sur la
-moyenne du nombre de limules mâles accrochées. Elle peut être également
-vu comme quantitative et dans ce cas on s'intéressera à l'effet de
-l'assombrissement d'une unité sur la moyenne du nombre de limules mâles
-accrochées.
+La variable $\texttt{Weight}$ contient le poids des échantillons. C'est une
+variable quantitative, on l'importe en `numeric`.
 
-On peut mener une courte étude descriptive.
+La variable $\texttt{Site}$ indique la provenance des différents échantillons
+($\texttt{GPWT}$ : forêt de plateau, $\texttt{FLWT}$ forêt de lianes, $\texttt{FTWT}$ forêt de
+transition, et $\texttt{INWT}$ forêt d'Iselberg). C'est une variable
+catégorielle. On l'importe en `factor`.
 
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-pairs(
-  x = data_crabs[,c("satell", "color", "width", "weight")],
-  main = "Matrice des nuages de points sur les données des limules"
-)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-GGally::ggpairs(
-    data = {
-      data_crabs |>
-        dplyr::mutate(color = as.integer(color)) |>
-        dplyr::select(satell, color, width, weight)
-    },
-    columns  = c("satell", "color", "width", "weight"),
-    title = "Matrice des nuages de points sur les données des limules",
-    upper = list(continuous = "points"),
-    lower = list(continuous = "cor")
-)
-```
-:::
-
-Graphiquement, on remarque que les variables $\texttt{width}$ et $\texttt{weight}$ sont
-très corrélées. Pour éviter des problème de multicolinéarité et
-améliorer la qualité des estimations, on choisit de retirer la variable
-$\texttt{width}$ dans les futures modèles.
-
-On estime les différents modèles.
-
-**Modèle log-linéaire de Poisson avec $\texttt{color}$ en `factor`**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_poisson_factor <- glm(
-  formula = satell ~ as.factor(color)+weight,
-  family = poisson(),
-  data = data_crabs
-)
-summary(modele_poisson_factor)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_poisson_factor <- glm(
-  formula = satell ~ as.factor(color)+weight,
-  family = poisson(),
-  data = data_crabs
-)
-summary(modele_poisson_factor)
-```
-:::
-
-**Modèle log-linéaire de Poisson avec $\texttt{color}$ en `numeric`**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_poisson_num <- glm(
-  formula = satell ~ as.numeric(color)+weight,
-  family = poisson(),
-  data = data_crabs
-)
-summary(modele_poisson_num)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_poisson_num <- glm(
-  formula = satell ~ as.numeric(color)+weight,
-  family = poisson(),
-  data = data_crabs
-)
-summary(modele_poisson_num)
-```
-:::
-
-**Modèle binomial négatif avec $\texttt{color}$ en `factor`**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_nb_factor <- MASS::glm.nb(
-  formula = satell ~ as.factor(color)+weight,
-  data = data_crabs
-)
-summary(modele_nb_factor)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_nb_factor <- MASS::glm.nb(
-  formula = satell ~ as.factor(color)+weight,
-  data = data_crabs
-)
-summary(modele_nb_factor)
-```
-:::
-
-**Modèle binomial négatif avec $\texttt{color}$ en `numeric`**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_nb_num <- MASS::glm.nb(
-  formula = satell ~ as.numeric(color)+weight,
-  data = data_crabs
-)
-summary(modele_nb_num)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_nb_num <- MASS::glm.nb(
-  formula = satell ~ as.numeric(color)+weight,
-  data = data_crabs
-)
-summary(modele_nb_num)
-```
-:::
-
-Pour la modélisation avec loglinéaire de Poisson, la déviance est
-beaucoup plus élevée que le nombre de degré de liberté même pour le cas
-le plus favorable ou $\texttt{color}$ est intégré comme variable quantitative. Il
-ya sans doute un problème de surdispersion, l'hypothèse que la moyenne
-est égale à la variance dans la modélisation de Poisson n'est sans doute
-pas vérifiée.
-
-L'ajustement avec le modèle binomial négatif est meilleur (en regardant
-les déviances et l'AIC) surtout en considérant $\texttt{color}$ comme
-quantitative qui ne semble pas significative au final.
-
-On peut étudier la distribution empirique de $\texttt{satell}$ par rapport à la
-distribution prédite par le modèle `modele_nb_num` pour analyser la
-qualité des prédictions du modèle.
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-comptage_empirique <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(data_crabs$satell == k)
-  }
-)
-comptage_predit <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(
-      sapply(
-        X = predict(modele_nb_num, type = "response"),
-        FUN = function(mu){dnbinom(x = k,size = modele_nb_num$theta, mu = mu)}
-      )
-    )
-  }
-)
-plot(
-  x = 0:15,
-  y = comptage_empirique,
-  col = "blue",
-  xlab = "Nombre de limules mâles satellite pour une femelle",
-  ylab = "Nombre de limules femelles"
-)
-points(x = 0:15, y = comptage_predit, col = "red")
-legend(
-  "topright",             
-  legend = c(
-    "Données empiriques",
-    "Prédiction du modèle sur le jeu de données"
-  ), 
-  col = c("blue", "red"),    
-  pch = 1
-) 
-grid()
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-comptage_empirique <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(data_crabs$satell == k)
-  }
-)
-comptage_predit <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(
-      sapply(
-        X = predict(modele_nb_num, type = "response"),
-        FUN = function(mu){dnbinom(x = k,size = modele_nb_num$theta, mu = mu)}
-      )
-    )
-  }
-)
-
-# Création d'un dataframe combinant les données empiriques et prédites
-data_plot <- data.frame(
-  Nombre_satellites = rep(0:15, 2),
-  Nombre_femelles = c(comptage_empirique, comptage_predit),
-  Source = rep(c("Empirique", "Prédite"), each = length(0:15))
-)
-
-# Création du graphique avec ggplot2
-ggplot2::ggplot(
-  data = data_plot,
-  mapping = ggplot2::aes(x = Nombre_satellites, y = Nombre_femelles, color = Source)
-) +
-  ggplot2::geom_point() +                  
-  ggplot2::scale_color_manual(
-    values = c("Empirique" = "blue", "Prédite" = "red"),
-    labels = c("Données empiriques", "Prédiction du modèle")
-  ) +
-  ggplot2::labs(
-    title = "Nombre de limules mâles satellites par femelle",
-    x = "Nombre de limules mâles satellites",
-    y = "Nombre de limules femelles",
-    color = "Source"
-  ) +
-  ggplot2::theme_minimal() +                       
-  ggplot2::theme(
-    legend.position = "top",            
-    plot.title = element_text(hjust = 0.5) 
-  )
-```
-:::
-
-On voit que la modélisation ne permet pas de prédire convenablement le
-nombre de femelles lorsque le nombre de mâles satellite est faible.
+La variable $\texttt{Conditions}$ nous renseigne sur les conditions de recueil de
+l'échantillon. C'est une variable catégorielle avec deux modalités :
+$\texttt{Dry}$ (sec) et $\texttt{Wet}$ (humide) qu'on importe donc en `factor`.
 
 :::
+
 :::
 
 ## Question 2
 
-Améliorer la modélisation en tenant compte de l’inflation de zéros.
+Effectuer une petite étude descriptive pour identifier un lien éventuel entre le nombre
+d’espèces observé et les autres variables à disposition.
 
 ::: {.content-visible when-meta="is_answer_print_2"}
 ::: answer
 
-On peut essayer de mettre en place un modèle à inflation de zéros dans
-le modèle binomial négatif pour améliorer les prédictions. Pour se
-faire, on utilise la fonction `zeroinfl` du package `pscl`.
+**Lien entre $\texttt{Weight}$ et $\texttt{Effectifs}$**
 
 ::: {.panel-tabset group="language"}
-### Base R
+#### Base R
 
 ```{webr}
 #| envir: baser
 #| autorun: true
-?pscl::zeroinfl()
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-?pscl::zeroinfl()
-```
-:::
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_zeroinfl <- pscl::zeroinfl(
-  formula = satell ~ weight + as.numeric(color) | weight + as.numeric(color),
-  data = data_crabs,
-  dist = "negbin"
-)
-summary(modele_zeroinfl)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_zeroinfl <- pscl::zeroinfl(
-  formula = satell ~ weight + as.numeric(color) | weight + as.numeric(color),
-  data = data_crabs,
-  dist = "negbin"
-)
-summary(modele_zeroinfl)
-```
-:::
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-comptage_empirique <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(data_crabs$satell == k)
-  }
-)
-comptage_predit <- colSums(predict(modele_zeroinfl, type = "prob", at = 0:15))
 plot(
-  x = 0:15,
-  y = comptage_empirique,
-  col = "blue",
-  xlab = "Nombre de limules mâles satellite pour une femelle",
-  ylab = "Nombre de limules femelles"
+  x = data_fourmis$Weight,
+  y = data_fourmis$Effectifs, 
+  xlab = "Poids de l'échantillon", 
+  ylab = "Nombre d'espèces différentes",
 )
-points(x = 0:15, y = comptage_predit, col = "red")
-legend(
-  "topright",             
-  legend = c(
-    "Données empiriques",
-    "Prédiction du modèle sur le jeu de données"
-  ), 
-  col = c("blue", "red"),    
-  pch = 1
-) 
 grid()
 ```
 
+#### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+ggplot2::ggplot(
+  data = data_fourmis,
+  mapping = ggplot2::aes(x = Weight, y = Effectifs)
+) +
+  ggplot2::geom_point() +
+  ggplot2::labs(
+    x = "Poids de l'échantillon",
+    y = "Nombre d'espèces différentes"
+  ) +
+  ggplot2::theme_light() 
+```
+:::
+
+Ce nuage de point ne permet pas de mettre en évidence un lien entre le
+poids de l'échantillon et l'effectif de fourmis présent.
+
+::: {.panel-tabset group="language"}
+#### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+par(mfrow = c(2,2))
+lapply(
+  X = levels(data_fourmis$Site),
+  FUN = function(site){
+    plot(
+      x = data_fourmis[data_fourmis$Site == site, "Weight"],
+      y = data_fourmis[data_fourmis$Site == site, "Effectifs"],
+      xlab = "Poids de l'échantillon", 
+      ylab = "Nombre d'espèces différentes",
+      main = site
+    )
+    grid()
+  }
+) |> invisible()
+```
+
+#### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+par(mfrow = c(2,2))
+g <- lapply(
+  X = levels(data_fourmis$Site),
+  FUN = function(site){
+    ggplot2::ggplot(
+      data = data_fourmis |> dplyr::filter(Site == site),
+      mapping = ggplot2::aes(x = Weight, y = Effectifs, main = site)
+    ) +
+      ggplot2::geom_point() +
+      ggplot2::labs(
+        x = "Poids de l'échantillon",
+        y = "Nombre d'espèces différentes"
+      ) +
+      ggplot2::ggtitle(label= site) + 
+      ggplot2::theme_light() 
+  }
+)
+gridExtra::grid.arrange(grobs = g, layout_matrix = matrix(1:4, ncol = 2))
+```
+:::
+
+En distinguant par type de forêt un lien croissant semble exister pour
+les forêts $\texttt{FLWT}$ et $\texttt{GPWT}$.
+
+**Lien entre $\texttt{Site}$ et $\texttt{Effectifs}$**
+
+::: {.panel-tabset group="language"}
+#### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+boxplot(
+  Effectifs ~ Site,
+  data = data_fourmis,
+  main = "Distribution du nombre d'espèces de fourmis en fonction du site de prélèvement"
+)
+```
+
+#### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+ggplot2::ggplot(
+  data = data_fourmis,
+  mapping = ggplot2::aes(x = Site, y = Effectifs)
+) +
+  ggplot2::geom_boxplot() +
+  ggplot2::labs(
+    title = "Distribution du nombre d'espèces de fourmis en fonction du site de prélèvement"
+  ) +
+  ggplot2::theme_minimal()
+```
+:::
+
+Un lien semble exister entre le type de forêt et le nombre d'espèces de
+fourmis.
+
+**Lien entre $\texttt{Conditions}$ et $\texttt{Effectifs}$**
+
+::: {.panel-tabset group="language"}
+#### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+boxplot(
+  Effectifs ~ Conditions,
+  data = data_fourmis,
+  main = "Distribution du nombre d'espèces de fourmis en fonction des conditions de recueil"
+)
+```
+
+#### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+ggplot2::ggplot(
+  data = data_fourmis,
+  mapping = ggplot2::aes(x = Conditions, y = Effectifs)
+) +
+  ggplot2::geom_boxplot() +
+  ggplot2::labs(
+    title = "Distribution du nombre d'espèces de fourmis en fonction des conditions de recueil"
+  ) +
+  ggplot2::theme_minimal()
+```
+:::
+
+Aucune relation ne semble exister entre les conditions de recueil et le
+nombre d'espèces de fourmis.
+
+:::
+
+:::
+
+## Question 3
+
+Modéliser par un modèle log-linéaire de Poisson la variable $\texttt{Effectifs}$ en fonction
+de toutes les variables à disposition, en incluant toutes leurs interactions possibles.
+Analyser la sortie du modèle.
+
+::: {.content-visible when-meta="is_answer_print_3"}
+::: answer
+
+Le modèle log-linéaire de Poisson de la variables $\texttt{Effectifs}$ en
+fonction de toutes les variables à disposition s'écrit :
+
+$$
+\begin{align*}
+\texttt{Effectifs}&|(\texttt{Weight}, \texttt{Site},\texttt{Conditions}) \sim \mathcal{P}(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions}))
+\end{align*}
+$$
+
+avec
+
+$\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right)$
+
+$$
+\begin{align*}
+= &\ \ \ \ \ \beta_0 \\ 
+&+ \beta_1\texttt{Weight} \\
+&+ \beta_2\textbf{1}_{\texttt{Site}=\texttt{FTWT}}+\beta_3\textbf{1}_{\texttt{Site}=\texttt{GPWT}}+\beta_4\textbf{1}_{\texttt{Site}=\texttt{INWT}} \\
+&+ \beta_5\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
+&+ \beta_6\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}+\beta_7\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}+\beta_8\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}} \\
+&+ \beta_9\texttt{Weight}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
+&+ \beta_{10}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{11}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{12}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\ 
+&+ \beta_{13}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} +\beta_{14}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{15}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
+\end{align*}
+$$
+
+Il y a 16 paramètres à estimer.
+
+On peut représenter la modélisation de
+$\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right)$
+dans un tableau à double entrée.
+
+|   | $\texttt{Conditions}=\texttt{"Dry"}$ | $\texttt{Conditions}=\texttt{"Wet"}$ |
+|------------------------|------------------------|------------------------|
+| $\texttt{Site}=\texttt{"FLWT"}$ | $\beta_0+\beta_1\texttt{Weight}$ | $\beta_0+\beta_5+(\beta_1+\beta_9)\texttt{Weight}$ |
+| $\texttt{Site}=\texttt{"FTWT"}$ | $\beta_0+\beta_2+(\beta_1+\beta_{6})\texttt{Weight}$ | $\beta_0+\beta_2+\beta_5+\beta_{10}+(\beta_1+\beta_6+\beta_9+\beta_{13})\texttt{Weight}$ |
+| $\texttt{Site}=\texttt{"GPWT"}$ | $\beta_0+\beta_3+(\beta_1+\beta_{7})\texttt{Weight}$ | $\beta_0+\beta_3+\beta_5+\beta_{11}+(\beta_1+\beta_7+\beta_9+\beta_{14})\texttt{Weight}$ |
+| $\texttt{Site}=\texttt{"INWT"}$ | $\beta_0+\beta_4+(\beta_1+\beta_{8})\texttt{Weight}$ | $\beta_0+\beta_4+\beta_5+\beta_{12}+(\beta_1+\beta_8+\beta_9+\beta_{15})\texttt{Weight}$ |
+
+On ajuste le modèle avec la fonction `glm`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q3 <- glm(
+  formula = Effectifs ~ Weight*Site*Conditions,
+  family = poisson(),
+  data = data_fourmis
+)
+summary(modele_q3)
+```
+
 ### Tidyverse
 
 ```{webr}
 #| envir: tdv
 #| autorun: true
-comptage_empirique <- sapply(
-  X = 0:15,
-  FUN = function(k){
-    sum(data_crabs$satell == k)
-  }
+modele_q3 <- glm(
+  formula = Effectifs ~ Weight*Site*Conditions,
+  family = poisson(),
+  data = data_fourmis
 )
-comptage_predit <- colSums(predict(modele_zeroinfl, type = "prob", at = 0:15))
-
-# Création d'un dataframe combinant les données empiriques et prédites
-data_plot <- data.frame(
-  Nombre_satellites = rep(0:15, 2),
-  Nombre_femelles = c(comptage_empirique, comptage_predit),
-  Source = rep(c("Empirique", "Prédite"), each = length(0:15))
-)
-
-# Création du graphique avec ggplot2
-ggplot2::ggplot(
-  data = data_plot,
-  mapping = ggplot2::aes(x = Nombre_satellites, y = Nombre_femelles, color = Source)
-) +
-  ggplot2::geom_point() +                  
-  ggplot2::scale_color_manual(
-    values = c("Empirique" = "blue", "Prédite" = "red"),
-    labels = c("Données empiriques", "Prédiction du modèle")
-  ) +
-  ggplot2::labs(
-    title = "Nombre de limules mâles satellites par femelle",
-    x = "Nombre de limules mâles satellites",
-    y = "Nombre de limules femelles",
-    color = "Source"
-  ) +
-  ggplot2::theme_minimal() +                       
-  ggplot2::theme(
-    legend.position = "top",            
-    plot.title = element_text(hjust = 0.5) 
-  )
+summary(modele_q3)
 ```
 :::
 
-La répartition des petites valeurs est mieux modélisée.
+Une analyse rapide des résultats de la sortie donnée par la fonction
+`summary` met en évidence de nombreux coefficients non significatifs.
+Cependant, l’interaction triple semblerait pertinente car certains
+coefficients associés sont significatifs au seuil 5 %. Ainsi, le
+coefficient associé à la variable $\texttt{Weight}$ ne varie pas de manière
+significative lorsqu’on considère uniquement le site ou les conditions
+séparément (cf. interactions doubles) mais il semble varier quand on
+prend en compte à la fois $\texttt{Site}$ et $\texttt{Conditions}$.
 
 :::
+
+:::
+
+## Question 4
+
+En utilisant la fonction `step`, effectuer une sélection stepwise backward du meilleur
+sous-modèle du modèle précédent selon le critère AIC, puis selon le critère BIC.
+Effectuer de même une sélection stepwise forward. Comparer les choix obtenus.
+
+::: {.content-visible when-meta="is_answer_print_4"}
+::: answer
+
+On met en place les différentes procédure de sélction demandées
+
+**Backward avec l'AIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q4_sel_backward_aic <- step(
+  object = modele_q3,
+  trace = 0,
+  direction = "backward"
+)
+summary(modele_q4_sel_backward_aic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q4_sel_backward_aic <- step(
+  object = modele_q3,
+  trace = 0,
+  direction = "backward"
+)
+summary(modele_q4_sel_backward_aic)
+```
+:::
+
+**Backward avec le BIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q4_sel_backward_bic <-step(
+  object = modele_q3,
+  trace = 0,
+  direction = "backward",
+  k = log(nrow(data_fourmis))
+)
+summary(modele_q4_sel_backward_bic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q4_sel_backward_bic <- step(
+  object = modele_q3,
+  trace = 0,
+  direction = "backward",
+  k = log(nrow(data_fourmis))
+)
+summary(modele_q4_sel_backward_bic)
+```
+:::
+
+**Foreward avec l'AIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q4_sel_forward_aic <- step(
+  object = glm(
+    formula = Effectifs ~ 1,
+    family = poisson(),
+    data = data_fourmis
+  ),
+  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
+  trace = 0,
+  direction = "forward"
+)
+summary(modele_q4_sel_forward_aic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q4_sel_forward_aic <- step(
+  object = glm(
+    formula = Effectifs ~ 1,
+    family = poisson(),
+    data = data_fourmis
+  ),
+  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
+  trace = 0,
+  direction = "forward"
+)
+summary(modele_q4_sel_forward_aic)
+```
+:::
+
+**Foreward avec le BIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q4_sel_forward_bic <- step(
+  object = glm(
+    formula = Effectifs ~ 1,
+    family = poisson(),
+    data = data_fourmis
+  ),
+  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
+  trace = 0,
+  direction = "forward",
+  k = log(nrow(data_fourmis))
+)
+summary(modele_q4_sel_forward_bic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q4_sel_forward_bic <- step(
+  object = glm(
+    formula = Effectifs ~ 1,
+    family = poisson(),
+    data = data_fourmis
+  ),
+  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
+  trace = 0,
+  direction = "forward",
+  k = log(nrow(data_fourmis))
+)
+summary(modele_q4_sel_forward_bic)
+```
+:::
+
+**Synthèse**
+
+On compare les modèles sélectionnés :
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+data.frame(
+  `Méthode` = c("Backward", "Backward", "Forward", "Forward"),
+  `Critère` = c("AIC", "BIC", "AIC", "BIC"),
+  `Formula` = c(
+    strsplit(toString(modele_q4_sel_backward_aic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_backward_bic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_forward_aic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_forward_bic$call), ",")[[1]][2]
+  ),
+  AIC = c(
+    AIC(modele_q4_sel_backward_aic),
+    AIC(modele_q4_sel_backward_bic),
+    AIC(modele_q4_sel_forward_aic),
+    AIC(modele_q4_sel_forward_bic)
+  ),
+  BIC = c(
+    BIC(modele_q4_sel_backward_aic),
+    BIC(modele_q4_sel_backward_bic),
+    BIC(modele_q4_sel_forward_aic),
+    BIC(modele_q4_sel_forward_bic)
+  )
+)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+data.frame(
+  `Méthode` = c("Backward", "Backward", "Forward", "Forward"),
+  `Critère` = c("AIC", "BIC", "AIC", "BIC"),
+  `Formula` = c(
+    strsplit(toString(modele_q4_sel_backward_aic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_backward_bic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_forward_aic$call), ",")[[1]][2],
+    strsplit(toString(modele_q4_sel_forward_bic$call), ",")[[1]][2]
+  ),
+  AIC = c(
+    AIC(modele_q4_sel_backward_aic),
+    AIC(modele_q4_sel_backward_bic),
+    AIC(modele_q4_sel_forward_aic),
+    AIC(modele_q4_sel_forward_bic)
+  ),
+  BIC = c(
+    BIC(modele_q4_sel_backward_aic),
+    BIC(modele_q4_sel_backward_bic),
+    BIC(modele_q4_sel_forward_aic),
+    BIC(modele_q4_sel_forward_bic)
+  )
+)
+```
+:::
+
+On garderait donc le modèle général (celui de la question 3) selon AIC
+et le modèle le plus simple `Site+Weight` selon le BIC.
+
+:::
+
+:::
+
+## Question 5
+
+L’incohérence dans les sélections backward et forward précédentes suggère qu’il y a
+peut-être un sous-modèle alternatif (non testé par ces algorithmes) encore meilleur.
+Cela nous incite à effectuer une sélection exhaustive du meilleur sous-modèle, comme
+le propose la fonction `regsubsets` en régression linéaire. Malheureusement cette
+dernière ne fonctionne pas avec le modèle de Poisson. Si on voulait implémenter
+cette sélection exhaustive nous-même, justifier qu’il y aurait 30 sous-modèles (avec
+constante) à tester, en comptant le modèle le plus général.
+
+::: {.content-visible when-meta="is_answer_print_5"}
+
+::: answer
+
+On peut découper le combinaison de paramétrage pour l'ordonnée à
+l'origine et pour la pente associée à la variable $\texttt{Weight}$. L'ensemble
+des combinaisons possibles de sous-modèle sera ainsi le produit
+cartésien de ces deux sous ensembles.
+
+**Choix pour l'ordonnée à l'origine**
+
+Il y a 5 possibilités pour l'ordonnée à l'origine pour un modèle avec
+une constante.
+
+-   Une constante unique : `1`
+-   Une constante par type de forêt : `Site`
+-   Une constante selon les conditions de recueil : `Conditions`
+-   Une constante qui additionne l'effet du type de forêt et les
+    conditions de recueil : `Site + Conditions`
+-   Une constante par croisement du type de forêt et conditions de
+    recueil : `Site:Conditions`
+
+**Choix pour la pente associée à la variable $\texttt{Weight}$**
+
+-   Pente nulle qui signifie l'absence d'effet du poids de l'échantillon :   `0*Weight`
+-   Une pente unique : `Weight`
+-   Une pente type de forêt : `Weight:Site`
+-   Une pente selon les conditions de recueil : `Weight:Conditions`
+-   Une pente qui additionne l'effet du type de forêt et les conditions
+    de recueil : `Weight:Site + Weight:Conditions`
+-   Une pente par croisement du type de forêt et conditions de recueil :
+    `Weight:Site:Conditions`
+
+Il y a donc $5 \times 6 = 30$ modèles possibles.
+
+::: {.callout-note collapse="true"}
+### Compléments : Implémentation de la recherche exhaustive
+
+On pourrait implémenter soi-même la recherche exhaustive avec quelques
+lignes de codes en {{< iconify logos:r-lang >}}. Ce n'est pas immédiat et donc pas demandé dans
+l'exercice.
+
+```{webr}
+#| envir: baser
+#| autorun: true
+data_combinaisons <- expand.grid(list(
+  constante = c("1", "Site", "Conditions", "Site + Conditions", "Site:Conditions"),
+  pente = c("0*Weight", "Weight" ,"Weight:Site", "Weight:Conditions", "Weight:Site + Weight:Conditions", "Weight:Site:Conditions")
+))
+combinaisons <- paste0(
+  "Effectifs ~ ",
+  data_combinaisons$constante,
+  " + ",
+  data_combinaisons$pente
+)
+
+lapply(
+  X = combinaisons,
+  FUN = function(x){
+    estimation <-  glm(formula = x, family = poisson(), data = data_fourmis)
+    data.frame(formula = x, AIC = AIC(estimation), BIC = BIC(estimation))
+  }
+) |> do.call(what = rbind.data.frame)
+```
+:::
+
+:::
+
+:::
+
+## Question 6
+
+On admet qu’à l’issue d’une telle sélection exhaustive, le meilleur sous-modèle au
+sens de l’AIC et du BIC est celui dont les coefficients de $\texttt{Weight}$ sont déclinés en
+autant de modalités croisées que contiennent les facteurs $\texttt{Site}$ et
+$\texttt{Conditions}$ (c’est à dire 8), mais qui a une ordonnée à l’origine
+identique pour toutes les modalités croisées de $\texttt{Site}$ et
+$\texttt{Conditions}$. Estimer ce modèle, calculer son AIC et son BIC et
+comparer avec ceux des modèles sélectionnés précédemment.
+
+::: {.content-visible when-meta="is_answer_print_6"}
+
+::: answer
+
+On estime le meilleur modèle log-linéaire de Poisson au sens du BIC et
+de l'AIC.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q6 <- glm(
+  formula = Effectifs ~ Weight:Site:Conditions,
+  family = poisson(),
+  data = data_fourmis
+)
+summary(modele_q6)
+BIC(modele_q6)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q6 <- glm(
+  formula = Effectifs ~ Weight:Site:Conditions,
+  family = poisson(),
+  data = data_fourmis
+)
+summary(modele_q6)
+BIC(modele_q6)
+```
+:::
+
+On obtient AIC=1008 et BIC=1036.6, qui sont bien plus faibles que ceux
+des modèles retenus par sélection stepwise.
+
+:::
+
+:::
+
+## Question 7
+
+En guise d’alternative, nous souhaitons essayer d’ajuster un modèle généralisé binomial
+négatif. Si on inclut toutes les interactions possibles, cette approche semble-t-elle
+préférable au modèle de Poisson ?
+
+::: {.content-visible when-meta="is_answer_print_7"}
+
+::: answer
+
+On adopte la même démarche. On estime d'abord le modèle avec le plus de
+termes. On utilise la fonction `glm.nb` du package `MASS`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q7 <- MASS::glm.nb(
+  formula = Effectifs ~ Weight*Site*Conditions,
+  data = data_fourmis
+)
+summary(modele_q7)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q7 <- MASS::glm.nb(
+  formula = Effectifs ~ Weight*Site*Conditions,
+  data = data_fourmis
+)
+summary(modele_q7)
+```
+:::
+
+Avec ce modèle, l’interaction triple semble également significative. On
+obtient AIC=992 et BIC=1046, ce qui est inférieur à l’AIC et au BIC du
+modèle de Poisson avec interaction triple (AIC=1010 et BIC=1061).
+
+Ce résultat est encourageant et nous incite à chercher le meilleur
+sous-modèle possible.
+
+:::
+
+:::
+
+## Question 8
+
+Après une sélection exhaustive, on admet que le meilleur sous-modèle binomial négatif
+au sens de l’AIC fait intervenir les mêmes variables que le meilleur modèle de
+Poisson. Par contre, pour le critère BIC, il s’agit du modèle ne faisant intervenir que
+$\texttt{Weight}$ et $\texttt{Site}$, dans lequel le coefficient de $\texttt{Weight}$
+varie selon $\texttt{Site}$, mais l’ordonnée
+à l’origine est constante. Estimer ces deux modèles et calculer leur AIC et BIC.
+
+::: {.callout-note collapse="true"}
+### Complément : Implémentation de la recherche exhaustive
+
+On pourrait à nouveau implémenter soi-même la recherche exhaustive avec
+quelques lignes de codes en {{< iconify logos:r-lang >}} pour retrouver le résultat de l'énoncé. Ce
+n'est toujours pas immédiat.
+
+```{webr}
+#| envir: baser
+#| autorun: true
+lapply(
+  X = combinaisons,
+  FUN = function(x){
+    estimation <-  glm.nb(formula = x, data = data_fourmis)
+    data.frame(formula = x, AIC = AIC(estimation), BIC = BIC(estimation))
+  }
+) |> do.call(what = rbind.data.frame)
+```
+:::
+
+::: {.content-visible when-meta="is_answer_print_8"}
+
+::: answer
+
+**Modèle binomial négatif sélectionné par l'AIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q8_best_aic <- MASS::glm.nb(
+  formula = Effectifs ~ 1 + Weight:Site:Conditions,
+  data = data_fourmis
+)
+summary(modele_q8_best_aic)
+BIC(modele_q8_best_aic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q8_best_aic <- MASS::glm.nb(
+  formula = Effectifs ~ 1 + Weight:Site:Conditions,
+  data = data_fourmis
+)
+summary(modele_q8_best_aic)
+BIC(modele_q8_best_aic)
+```
+:::
+
+Son AIC vaut 986 et son BIC 1018.
+
+**Modèle binomial négatif sélectionné par le BIC**
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_q8_best_bic <- MASS::glm.nb(
+  formula = Effectifs ~ 1 + Weight:Site,
+  data = data_fourmis
+)
+summary(modele_q8_best_bic)
+BIC(modele_q8_best_bic)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_q8_best_bic <- MASS::glm.nb(
+  formula = Effectifs ~ 1 + Weight:Site,
+  data = data_fourmis
+)
+summary(modele_q8_best_bic)
+BIC(modele_q8_best_bic)
+```
+:::
+
+Son AIC vaut 997 et son BIC 1016.
+
+Evidemment l’AIC du premier est inférieur à celui du second, et
+inversement pour le BIC.
+
+:::
+
+:::
+
+## Question 9
+
+Etant donné l’avis des experts, il semble important que le modèle tienne compte des
+conditions d’humidité. Quel modèle final retenir ?
+
+::: {.content-visible when-meta="is_answer_print_9"}
+
+::: answer
+
+Le meilleur modèle de Poisson au sens de l’AIC et du BIC dépend de
+`Weight:Site:Conditions`. Il fait donc intervenir les conditions
+d’humidité.
+
+Le meilleur modèle binomial négatif au sens de l’AIC fait intervenir les
+mêmes variables. Celui au sens du BIC fait intervenir `Weight:Site` et
+ne dépend pas des conditions.
+
+En comparant, le modèle de Poisson avec `Weight:Site:Conditions` et le
+modèle binomial négatif avec les mêmes variables : les critères AIC et
+BIC nous conduisent tous deux au second choix : le meilleur modèle
+binomal négatif au sens de l'AIC.
+
+:::
+
+:::
+
+## Question 10
+
+Ecrire l’équation du modèle retenu suivant les différents sites et les conditions de
+recueil.
+
+::: {.content-visible when-meta="is_answer_print_10"}
+
+::: answer
+
+Le modèle sélectionné de la variables s'écrit :
+
+$$
+\begin{align*}
+\texttt{Effectifs}&|(\texttt{Weight}, \texttt{Site},\texttt{Conditions}) \sim NB(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions}), \theta)
+\end{align*}
+$$
+
+avec
+
+$$
+\begin{align*}
+\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right) = &\ \ \ \ \ 
+\beta_0 \\ 
+&+\beta_{1}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FLWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}}  \\
+&+\beta_{2}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}}  \\
+&+\beta_{3}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}} \\
+&+\beta_{4}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}} \\
+&+\beta_{5}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FLWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
+&+\beta_{6}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
+&+\beta_{7}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
+&+\beta_{8}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
+\end{align*}
+$$
+
+On estime que $\theta$ par $\hat{\theta}\approx 16,25$
+
+On peut représenter les estimations de
+$\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})$ dans un
+tableau à double entrée.
+
+|   | $\texttt{Conditions}=\texttt{"Dry"}$ | $\texttt{Conditions}=\texttt{"Wet"}$ |
+|------------------------|------------------------|------------------------|
+| $\texttt{Site}=\texttt{"FLWT"}$ | $\exp(1.761+0.101\texttt{Weight})$ | $\exp(1.761+0.099\texttt{Weight})$ |
+| $\texttt{Site}=\texttt{"FTWT"}$ | $\exp(1.761+0.048\texttt{Weight})$ | $\exp(1.761+0.010\texttt{Weight})$ |
+| $\texttt{Site}=\texttt{"GPWT"}$ | $\exp(1.761+0.034\texttt{Weight})$ | $\exp(1.761+0.048\texttt{Weight})$ |
+| $\texttt{Site}=\texttt{"INWT"}$ | $\exp(1.761+0.063\texttt{Weight})$ | $\exp(1.761+0.109\texttt{Weight})$ |
+
+: Estimations de
+$\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})$
+
+:::
+
+:::
+
+## Question 11
+
+D’après le modèle sélectionné, quelle est la probabilité d’observer plus de 15 espèces
+sur un sol de type $\texttt{INWT}$ par temps sec, basé sur un échantillon de terre qui pèse
+10 kg ? Même question si le temps est humide.
+
+::: {.content-visible when-meta="is_answer_print_11"}
+
+::: answer
+
+On réalise une prédiction pour 
+$\texttt{Weight}=10$, $\texttt{Site}=\textrm{"}\texttt{INWT}\textrm{"}$
+et $\texttt{Conditions}=\textrm{"}\texttt{Dry}\textrm{"}$
+afin d'obtenir les valeur de la moyenne $\lambda$ de
+la loi binomiale négative avec la fonction `predict`.
+
+La probabilité d’observer plus de 15 espèces s’obtient ensuite grâce à
+la fonction de répartition d’une loi binomiale négative sous {{< iconify logos:r-lang >}} (fonction
+`pnbinom`) dans laquelle $\lambda$ joue le rôle de la moyenne $\mu$ et
+$\theta$ joue le rôle de la taille d’échantillon `size`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+lambda <- predict(
+  object = modele_q8_best_aic,
+  newdata = data.frame(Site="INWT",Conditions="Dry",Weight=10),
+  type = "response"
+)
+1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+lambda <- predict(
+  object = modele_q8_best_aic,
+  newdata = data.frame(Site="INWT",Conditions="Dry",Weight=10),
+  type = "response"
+)
+1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+```
+:::
+
+Cette probabilité est de 0.19.
+
+Pour $\texttt{Weight}=10$, $\texttt{Site}=\textrm{"}\texttt{INWT}\textrm{"}$
+et $\texttt{Conditions}=\textrm{"}\texttt{Wet}\textrm{"}$,
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+lambda <- predict(
+  object = modele_q8_best_aic,
+  newdata = data.frame(Site="INWT",Conditions="Wet",Weight=10),
+  type = "response"
+)
+1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+lambda <- predict(
+  object = modele_q8_best_aic,
+  newdata = data.frame(Site="INWT",Conditions="Wet",Weight=10),
+  type = "response"
+)
+1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+```
+:::
+
+La probabilité est de 0.66.
+
+:::
+
 :::
