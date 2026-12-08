@@ -1,5 +1,5 @@
 ---
-title: "TD 6 - Exercice 1 - Maladie coronarienne"
+title: "TD 6 - Exercice 6 - Crises d'asthme"
 lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
@@ -18,6 +18,7 @@ webr:
       - dplyr
       - readr
       - ggplot2
+      - MASS
 editor: 
   mode: source
   markdown: 
@@ -209,12 +210,7 @@ groupes.
 #| autorun: true
 mean_prog1 <- mean(data_crises_asthme$crises[data_crises_asthme$programme == 1])
 mean_prog0 <- mean(data_crises_asthme$crises[data_crises_asthme$programme == 0])
-mean_prog1
-mean_prog0
 mean_prog1 / mean_prog0
-
-# Composition tabagique des deux groupes (en proportions)
-prop.table(table(data_crises_asthme$tabac, data_crises_asthme$programme), margin = 2)
 ```
 
 ### Tidyverse
@@ -226,7 +222,28 @@ data_crises_asthme |>
   dplyr::group_by(programme) |>
   dplyr::summarise(mean_crises = mean(crises)) |>
   dplyr::mutate(rate_ratio = mean_crises / mean_crises[programme == 0])
+```
+:::
 
+Le rate ratio brut vaut environ $1,58 / 2,24 \approx 0,71$ : les patients ayant
+suivi le programme déclarent en moyenne 29 % de crises en moins.
+
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+# Composition tabagique des deux groupes (en proportions)
+prop.table(table(data_crises_asthme$tabac, data_crises_asthme$programme), margin = 2)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
 data_crises_asthme |>
   dplyr::count(tabac, programme) |>
   dplyr::group_by(programme) |>
@@ -234,17 +251,797 @@ data_crises_asthme |>
 ```
 :::
 
-Le rate ratio brut vaut environ $1,58 / 2,24 \approx 0,71$ : les patients ayant
-suivi le programme déclarent en moyenne 29 % de crises en moins. Ce ratio brut
-ne suffit cependant pas pour conclure à l'efficacité du programme, car les deux
-groupes ne sont pas comparables a priori : la répartition du tabagisme diffère
+Ce ratio brut ne suffit cependant pas pour conclure à l'efficacité du programme, car les deux groupes ne sont pas comparables a priori : la répartition du tabagisme diffère
 (nettement plus de fumeurs actuels dans le groupe « programme », 32,6 % contre
 20,0 %, et légèrement plus de patients plus âgés). Le tabagisme étant associé à
 la fois au suivi du programme et au nombre de crises, il s'agit d'un facteur de
-confondance : le ratio brut mélange l'effet du programme et celui du tabac. Pour
-estimer l'effet propre du programme, il faut ajuster sur ces variables, par
-exemple dans un modèle de régression (cf. questions suivantes).
+confondance : le ratio brut mélange l'effet du programme et celui du tabac. 
 
 :::
 
 :::
+
+
+On souhaite désormais expliquer le nombre de crises d'asthme sur 12 mois en
+fonction du statut tabagique ($\texttt{tabac}$), de la participation au
+programme ($\texttt{programme}$) et de l'âge ($\texttt{age}$).
+
+## Question 4
+
+Pourquoi une régression linéaire classique n'est-elle pas adaptée pour modéliser
+cette variable ?
+
+::: {.content-visible when-meta="is_answer_print_4"}
+
+::: answer
+
+La variable réponse $\texttt{crises}$ est une variable de comptage : elle
+prend ses valeurs dans $\mathbb{N}$ (entiers positifs ou nuls) et sa
+distribution est très asymétrique à droite.
+
+Une régression linéaire classique pose deux problèmes ici :
+
+- rien n'empêche le modèle de prédire des valeurs négatives, ce qui n'a pas
+  de sens pour un nombre de crises ;
+- elle suppose une variance homogène et une distribution gaussienne des
+  erreurs, hypothèses peu réalistes pour un comptage dont la variance augmente
+  en général avec la moyenne.
+
+C'est le cadre naturel des modèles linéaires généralisés (GLM) : la
+réponse de comptage sera modélisée par une loi de Poisson et le lien
+log garantira des prédictions positives (cf. question suivante).
+
+:::
+
+:::
+
+## Question 5
+
+Ajuster un modèle log-linéaire de Poisson pour répondre au problème, en
+rappelant l'équation du modèle estimé. Commenter le signe de chaque coefficient
+et tester la significativité de chaque variable au seuil de 5 %.
+
+::: {.content-visible when-meta="is_answer_print_5"}
+
+::: answer
+
+Le modèle log-linéaire de Poisson suppose que, conditionnellement aux variables
+explicatives, le nombre de crises du patient $i$ suit une loi de Poisson
+$\mathcal{P}(\mu_i)$ avec :
+
+$$
+\log(\mu_i) = \beta_0 + \beta_1 \textbf{1}_{\texttt{tabac}=\texttt{Ancien},i}
++ \beta_2 \textbf{1}_{\texttt{tabac}=\texttt{Actuel},i}
++ \beta_3 \texttt{programme}_i + \beta_4 \texttt{age}_i
+$$
+
+où $\textbf{1}_{\texttt{tabac}=\texttt{Ancien},i}$ vaut 1 si
+$\texttt{tabac}=\texttt{Ancien}$ pour le patient $i$ et 0 sinon (idem pour
+$\texttt{Actuel}$). La modalité $\texttt{Non\_fumeur}$ sert de référence
+(conformément à la question 1).
+
+On ajuste ce modèle avec la fonction `glm`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_poisson <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = poisson,
+  data = data_crises_asthme
+)
+summary(modele_poisson)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_poisson <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = poisson,
+  data = data_crises_asthme
+)
+summary(modele_poisson)
+```
+:::
+
+**Signes des coefficients**
+
+Le signe de chaque coefficient indique le
+sens de l'effet sur le nombre attendu de crises :
+
+- $\hat{\beta}_2 = 0,694 > 0$ ($\texttt{tabacActuel}$) : les fumeurs actuels
+  ont un nombre attendu de crises plus élevé que les non-fumeurs ;
+- $\hat{\beta}_1 = 0,220 > 0$ ($\texttt{tabacAncien}$) : les anciens fumeurs
+  semblent faire un peu plus de crises que les non-fumeurs, mais l'effet est
+  non significatif au seuil de 5 % ($p = 0,087$) ;
+- $\hat{\beta}_3 = -0,479 < 0$ ($\texttt{programme}$) : le programme est
+  associé à une baisse du nombre attendu de crises ;
+- $\hat{\beta}_4 = 0,019 > 0$ ($\texttt{age}$) : le nombre attendu de crises
+  augmente avec l'âge.
+
+**Significativité des coefficients**
+
+Les tests de Wald donnent des $p$-valeurs inférieures à
+0,001 pour $\texttt{tabacActuel}$, $\texttt{programme}$ et $\texttt{age}$ :
+ces trois effets sont significatifs au seuil de 5 %. Seul le coefficient
+« ancien fumeur » ne l'est pas ($p = 0,087$).
+
+::: {.callout-note collapse="true"}
+### Complément : interprétation multiplicative des coefficients
+
+Grâce au lien log, $\exp(\hat{\beta}_k)$ s'interprète comme un **rate
+ratio** : par exemple $\exp(0,694) \approx 2,00$, donc à programme et âge
+égaux, un fumeur actuel a en moyenne deux fois plus de crises qu'un
+non-fumeur. De même, $\exp(-0,479) \approx 0,62$ : le programme divise le
+nombre attendu de crises par environ 1,6 (on calculera son intervalle de
+confiance à la question 8).
+:::
+
+:::
+
+:::
+
+## Question 6
+
+Tester l'effet global de $\texttt{tabac}$ par un test de déviance.
+
+::: {.content-visible when-meta="is_answer_print_6"}
+
+::: answer
+
+La question précédente a montré qu'une des deux modalités du facteur
+$\texttt{tabac}$ ($\texttt{Ancien}$) n'est pas significative seule. On teste
+donc globalement l'apport du facteur tabac : on ajuste le modèle sans
+$\texttt{tabac}$ et on compare les deux modèles emboîtés par la différence de
+déviances, à comparer à une loi du $\chi^2$ dont le nombre de degrés de
+liberté est la différence de dimension entre les deux modèles (ici 2).
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_sans_tabac <- glm(
+  formula = crises ~ programme + age,
+  family = poisson,
+  data = data_crises_asthme
+)
+anova(modele_sans_tabac, modele_poisson, test = "Chisq")
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_sans_tabac <- glm(
+  formula = crises ~ programme + age,
+  family = poisson,
+  data = data_crises_asthme
+)
+anova(modele_sans_tabac, modele_poisson, test = "Chisq")
+```
+:::
+
+La différence de déviances vaut 31,8, à comparer à un $\chi^2$ à 2 degrés de
+liberté : la $p$-valeur vaut $1 - \texttt{pchisq}(31,8,\ 2) \approx
+1,2 \times 10^{-7}$. On rejette donc le modèle sans $\texttt{tabac}$ : le
+tabagisme a un effet global significatif sur le nombre de crises, même si
+la modalité $\texttt{Ancien}$ ne se distingue pas significativement de la
+référence.
+
+:::
+
+:::
+
+## Question 7
+
+À partir des coefficients estimés, prédire le nombre moyen de crises par an
+d'un fumeur actuel de 50 ans ayant suivi le programme.
+
+::: {.content-visible when-meta="is_answer_print_7"}
+
+::: answer
+
+Le modèle estimé prédit pour ce profil
+$\exp(\hat{\beta}_0 + \hat{\beta}_2 + \hat{\beta}_3 + 50\,\hat{\beta}_4)$
+crises par an. On utilise la fonction `predict` (qui fait le calcul pour nous),
+puis on vérifie le calcul à la main à partir des coefficients.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+predict(
+  object = modele_poisson,
+  newdata = data.frame(tabac = "Actuel", programme = 1, age = 50),
+  type = "response"
+)
+
+# Vérification manuelle à partir des coefficients estimés
+exp(
+  coef(modele_poisson)["(Intercept)"] +
+    coef(modele_poisson)["tabacActuel"] +
+    coef(modele_poisson)["programme"] +
+    50 * coef(modele_poisson)["age"]
+)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+predict(
+  object = modele_poisson,
+  newdata = data.frame(tabac = "Actuel", programme = 1, age = 50),
+  type = "response"
+)
+
+# Vérification manuelle à partir des coefficients estimés
+exp(
+  coef(modele_poisson)["(Intercept)"] +
+    coef(modele_poisson)["tabacActuel"] +
+    coef(modele_poisson)["programme"] +
+    50 * coef(modele_poisson)["age"]
+)
+```
+:::
+
+On obtient $\exp(-0,336 + 0,694 - 0,479 + 50 \times 0,019) \approx 2,29$ :
+un fumeur actuel de 50 ans ayant suivi le programme ferait en moyenne environ
+2,3 crises par an.
+
+:::
+
+:::
+
+## Question 8
+
+Calculer le rate ratio associé au programme et son intervalle de confiance à
+95 %. Interpréter puis comparer au rate ratio brut obtenu à la question 3.
+
+::: {.content-visible when-meta="is_answer_print_8"}
+
+::: answer
+
+Le rate ratio ajusté vaut $\exp(\hat{\beta}_3)$. Puisqu'un IC à 95 % pour
+$\hat{\beta}_3$ est $\hat{\beta}_3 \pm 1,96 \times SE(\hat{\beta}_3)$,
+un IC à 95 % pour le rate ratio s'obtient en exponentiant les bornes :
+$\exp(\hat{\beta}_3 \pm 1,96 \times SE(\hat{\beta}_3))$.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+beta_prog <- coef(modele_poisson)["programme"]
+se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
+
+# Rate ratio ajusté
+exp(beta_prog)
+
+# Intervalle de confiance à 95 %
+exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+beta_prog <- coef(modele_poisson)["programme"]
+se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
+
+# Rate ratio ajusté
+exp(beta_prog)
+
+# Intervalle de confiance à 95 %
+exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
+```
+:::
+
+On obtient $RR = \exp(-0,479) \approx 0,62$ avec un IC à 95 % de
+$[0,50\ ;\ 0,76]$. À statut tabagique et âge égaux, le programme est donc
+associé à environ 38 % de crises en moins, et cet effet est significatif
+(l'IC ne contient pas 1).
+
+Le rate ratio ajusté est plus éloigné de 1 que le rate ratio brut de la
+question 3 ($0,71$). C'est la conséquence attendue de la confusion mise en
+évidence à la question 3 : le programme a recruté davantage de fumeurs actuels
+et de patients un peu plus âgés, qui font plus de crises ; cette composition
+défavorable masquait en partie l'effet du programme dans la comparaison
+brute.
+
+:::
+
+:::
+
+## Question 9
+
+Quel est le rate ratio associé à un écart d'âge de 10 ans ?
+
+::: {.content-visible when-meta="is_answer_print_9"}
+
+::: answer
+
+Pour une variable quantitative, l'effet se lit par tranche : le rate ratio pour
+un écart de 10 ans vaut $\exp(10 \times \hat{\beta}_4)$.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(10 * coef(modele_poisson)["age"])
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(10 * coef(modele_poisson)["age"])
+```
+:::
+
+On obtient $\exp(10 \times 0,019) \approx 1,21$ : à tabagisme et programme
+égaux, le nombre attendu de crises augmente d'environ 21 % par tranche de 10
+ans d'âge supplémentaires.
+
+:::
+
+:::
+
+## Question 10
+
+Calculer le rate ratio fumeur actuel vs ancien fumeur.
+
+::: {.content-visible when-meta="is_answer_print_10"}
+
+::: answer
+
+Les deux modalités interviennent dans le modèle par rapport à la même référence
+($\texttt{Non\_fumeur}$) : le rate ratio entre elles s'obtient par différence
+des coefficients, puis exponentiation :
+$\exp(\hat{\beta}_2 - \hat{\beta}_1)$.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(
+  coef(modele_poisson)["tabacActuel"] -
+    coef(modele_poisson)["tabacAncien"]
+)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(
+  coef(modele_poisson)["tabacActuel"] -
+    coef(modele_poisson)["tabacAncien"]
+)
+```
+:::
+
+On obtient $\exp(0,694 - 0,220) \approx 1,61$ : à programme et âge égaux, un
+fumeur actuel a en moyenne environ 61 % de crises en plus qu'un ancien fumeur.
+
+:::
+
+:::
+
+## Question 11
+
+Réaliser le test d'adéquation du modèle fondé sur la déviance.
+
+::: {.content-visible when-meta="is_answer_print_11"}
+
+::: answer
+
+Si le modèle de Poisson est adéquat, la déviance résiduelle $D$ suit
+approximativement une loi du $\chi^2$ à $n - p$ degrés de liberté (où $n$ est
+le nombre d'observations et $p$ le nombre de paramètres estimés). Une valeur de
+$D$ très supérieure à ce que prévoit cette loi signale un mauvais ajustement.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+# Déviance résiduelle et degrés de liberté
+deviance(modele_poisson)
+df.residual(modele_poisson)
+
+# Quantile à 95 % du chi2 à n - p degrés de liberté
+qchisq(0.95, df.residual(modele_poisson))
+
+# p-valeur du test d'adéquation
+1 - pchisq(deviance(modele_poisson), df.residual(modele_poisson))
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+# Déviance résiduelle et degrés de liberté
+deviance(modele_poisson)
+df.residual(modele_poisson)
+
+# Quantile à 95 % du chi2 à n - p degrés de liberté
+qchisq(0.95, df.residual(modele_poisson))
+
+# p-valeur du test d'adéquation
+1 - pchisq(deviance(modele_poisson), df.residual(modele_poisson))
+```
+:::
+
+On obtient $D = 343,5$ pour $n - p = 195$ degrés de liberté. Sous $H_0$
+(modèle adéquat), le quantile à 95 % du $\chi^2(195)$ vaut 228,6 et la
+$p$-valeur vaut $1 - \texttt{pchisq}(343,5,\ 195) \approx 3 \times 10^{-10}$ :
+on **rejette l'adéquation** du modèle de Poisson aux données.
+
+Cette approximation repose sur de grands comptages conditionnels (et non
+simplement $n$ grand, contrairement aux autres tests de déviance du cours).
+Avec une moyenne d'environ 1,9 crise par patient, plutôt modeste, cette
+$p$-valeur doit être considérée comme indicative. La question suivante propose
+une autre lecture du même symptôme : la surdispersion.
+
+:::
+
+:::
+
+## Question 12
+
+Calculer l'estimation du paramètre de dispersion
+$\hat{\varphi} = \frac{1}{n-p} \sum_{i=1}^{n} \frac{(y_i - \hat{\mu}_i)^2}{\hat{\mu}_i}$.
+Comment l'interpréter ? On rappelle que sous l'hypothèse que $\varphi = 1$,
+$\hat{\varphi}$ suit asymptotiquement une $\mathcal{N}(1,\ 2/n)$. Tester cette
+hypothèse.
+
+::: {.content-visible when-meta="is_answer_print_12"}
+
+::: answer
+
+Le modèle de Poisson impose $\texttt{Var}(Y_i \mid X_i) = \mu_i$. Le paramètre
+de dispersion mesure l'écart entre la variance observée et cette variance
+théorique : $\hat{\varphi} = 1$ valide le modèle, $\hat{\varphi} > 1$ signale
+une **surdispersion**.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+y <- data_crises_asthme$crises
+mu <- fitted(modele_poisson)
+
+# Estimation du paramètre de dispersion
+phi <- sum((y - mu)^2 / mu) / (nrow(data_crises_asthme) - length(coef(modele_poisson)))
+phi
+
+# Statistique de test : (phi_chapeau - 1) / sqrt(2/n) ~ N(0,1) sous H0
+stat <- (phi - 1) / sqrt(2 / nrow(data_crises_asthme))
+stat
+
+# p-valeur du test bilatéral
+2 * (1 - pnorm(stat))
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+y <- data_crises_asthme$crises
+mu <- fitted(modele_poisson)
+
+# Estimation du paramètre de dispersion
+phi <- sum((y - mu)^2 / mu) / (nrow(data_crises_asthme) - length(coef(modele_poisson)))
+phi
+
+# Statistique de test : (phi_chapeau - 1) / sqrt(2/n) ~ N(0,1) sous H0
+stat <- (phi - 1) / sqrt(2 / nrow(data_crises_asthme))
+stat
+
+# p-valeur du test bilatéral
+2 * (1 - pnorm(stat))
+```
+:::
+
+On obtient $\hat{\varphi} = 1,59$ : la variance conditionnelle est environ 1,6
+fois celle prévue par le modèle de Poisson, qui suppose $\varphi = 1$. La
+statistique de test vaut $(1,59 - 1)/\sqrt{2/200} \approx 5,9$, très au-delà
+des quantiles raisonnables d'une $\mathcal{N}(0,1)$ : la $p$-valeur bilatérale
+vaut $2(1 - \texttt{pnorm}(5,9)) \approx 3,6 \times 10^{-9}$. La
+surdispersion est donc **significative**.
+
+::: {.callout-note collapse="true"}
+### Remarque : test unilatéral
+
+Si l'on ne s'intéresse qu'à la surdispersion (on ne cherche pas à détecter une
+sous-dispersion $\hat{\varphi} < 1$), le test unilatéral de $p$-valeur
+$1 - \texttt{pnorm}(5,9) \approx 1,8 \times 10^{-9}$ est plus puissant ; la
+conclusion est identique.
+:::
+
+:::
+
+:::
+
+## Question 13
+
+Quelles sont les conséquences d'une surdispersion sur les estimations des
+coefficients du modèle de Poisson ? Sur leurs erreurs standards ? Sur les
+$p$-valeurs des tests de significativité de Wald ?
+
+::: {.content-visible when-meta="is_answer_print_13"}
+
+::: answer
+
+- **Coefficients** : ils restent asymptotiquement sans biais. La surdispersion
+  ne fausse donc pas l'estimation des effets (les rate ratios calculés
+  précédemment restent valables).
+- **Erreurs standards** : elles sont **sous-estimées** par le modèle de
+  Poisson, qui ignore la variance excédentaire.
+- **$p$-valeurs** : les intervalles de confiance sont trop étroits et les
+  $p$-valeurs des tests de Wald trop petites, avec un risque accru de
+  **faux positifs** (déclarer significatifs des effets qui ne le sont pas).
+
+Il faut donc corriger l'inférence, soit par une approche robuste
+(quasi-Poisson, question 14), soit en modélisant explicitement la
+surdispersion (binomiale négative, question 15).
+
+:::
+
+:::
+
+## Question 14
+
+Mettre en œuvre le modèle quasi-Poisson. Quelles modifications cela apporte-t-il
+par rapport au modèle de Poisson précédent ?
+
+::: {.content-visible when-meta="is_answer_print_14"}
+
+::: answer
+
+On ajuste le même modèle avec `family = quasipoisson`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_quasi <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = quasipoisson,
+  data = data_crises_asthme
+)
+summary(modele_quasi)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_quasi <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = quasipoisson,
+  data = data_crises_asthme
+)
+summary(modele_quasi)
+```
+:::
+
+On observe que :
+
+- les **coefficients sont identiques** à ceux du modèle de Poisson (l'estimation
+  ne dépend pas de $\varphi$) : les interprétations en termes de rate ratios
+  sont donc inchangées ;
+- les **erreurs standards sont multipliées par** $\sqrt{\hat{\varphi}} \approx
+  \sqrt{1,59}$ (par exemple $0,106 \to 0,134$ pour `programme`), et les tests
+  de Wald deviennent des tests de Student ; on retrouve l'estimation de
+  $\hat{\varphi}$ dans la sortie ;
+- la **vraisemblance n'est pas définie** pour ce modèle : l'AIC vaut `NA`, la
+  déviance affichée recopie simplement celle du modèle de Poisson et le BIC
+  n'est pas calculable.
+
+:::
+
+:::
+
+## Question 15
+
+Ajuster à présent un modèle binomial négatif avec les mêmes covariables.
+Comparer la sortie avec celle du modèle de Poisson.
+
+::: {.content-visible when-meta="is_answer_print_15"}
+
+::: answer
+
+On utilise la fonction `glm.nb` du package `MASS`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_nb <- MASS::glm.nb(
+  formula = crises ~ tabac + programme + age,
+  data = data_crises_asthme
+)
+summary(modele_nb)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_nb <- MASS::glm.nb(
+  formula = crises ~ tabac + programme + age,
+  data = data_crises_asthme
+)
+summary(modele_nb)
+```
+:::
+
+Le modèle binomial négatif introduit un paramètre de dispersion $\theta$, estimé
+ici à $\hat{\theta} \approx 2,98$ (erreur standard 0,86). Pour rappel, la
+variance d'une loi binomiale négative de moyenne $\lambda$ vaut
+$\lambda + \lambda^2/\theta$, contre $\lambda$ pour une loi de Poisson ; les
+deux coïncident pour $\theta = \infty$, ce qui est très loin d'être le cas ici.
+
+Les coefficients estimés sont assez proches de ceux du modèle de Poisson, donc
+les rate ratios calculés précédemment également. En revanche, les erreurs
+standards sont plus grandes : au final la significativité des variables est
+conservée, mais les $p$-valeurs du modèle de Poisson étaient sans doute trop
+optimistes (par exemple pour `programme` : $6,6 \times 10^{-6}$ sous Poisson
+contre $0,001$ sous binomiale négative).
+
+:::
+
+:::
+
+## Question 16
+
+Comparer les AIC et BIC des modèles. Comparer également le nombre de patients
+sans crise attendu sous chaque modèle, en le comparant avec le nombre observé.
+
+::: {.content-visible when-meta="is_answer_print_16"}
+
+::: answer
+
+On relève les critères d'information et on compare les effectifs de patients
+sans crise prédits par chaque modèle (somme des probabilités estimées
+$\mathbb{P}(Y_i = 0 \mid X = x_i)$) au nombre observé.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+AIC(modele_poisson, modele_quasi, modele_nb)
+BIC(modele_poisson, modele_nb)
+
+# Nombre de patients sans crise attendu sous chaque modèle
+sum(dpois(0, fitted(modele_poisson)))
+sum(dnbinom(0, mu = fitted(modele_nb), size = modele_nb$theta))
+
+# Nombre de patients sans crise observé
+sum(data_crises_asthme$crises == 0)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+AIC(modele_poisson, modele_quasi, modele_nb)
+BIC(modele_poisson, modele_nb)
+
+# Nombre de patients sans crise attendu sous chaque modèle
+sum(dpois(0, fitted(modele_poisson)))
+sum(dnbinom(0, mu = fitted(modele_nb), size = modele_nb$theta))
+
+# Nombre de patients sans crise observé
+sum(data_crises_asthme$crises == 0)
+```
+:::
+
+**Critères d'information.** On obtient AIC $= 743,6$ contre $719,5$, et
+BIC $= 760,1$ contre $739,3$ : les deux critères préfèrent le modèle binomial
+négatif. On ne peut pas calculer ces critères pour le modèle quasi-Poisson,
+puisque sa vraisemblance n'est pas définie.
+
+**Patients sans crise.** Le modèle de Poisson prédit 38,5 patients sans crise,
+le modèle binomial négatif 52,3, pour 55 réellement observés : le modèle
+binomial négatif reproduit beaucoup mieux ce phénomène, là où le modèle de
+Poisson (dont la probabilité de zéro décroît très vite avec $\mu$)
+sous-estime fortement le nombre de zéros.
+
+::: {.callout-note collapse="true"}
+### Complément : quasi-Poisson ou binomiale négative ?
+
+En pratique, les deux approches donnent des résultats à peu près comparables
+pour l'interprétation des coefficients. Mais le modèle binomial négatif a un
+avantage clair : il modélise complètement la distribution de $Y \mid X$, ce qui
+permet de calculer des probabilités comme $\mathbb{P}(Y = 0 \mid X)$, des AIC
+et des BIC. Le modèle quasi-Poisson, lui, « corrige » seulement la variance
+sans fournir de distribution complète. De ce point de vue, le modèle binomial
+négatif est préférable.
+:::
+
+:::
+
+:::
+
+## Question 17
+
+Conclure : le programme réduit-il le nombre de crises d'asthme, et si oui en
+quelle proportion ?
+
+::: {.content-visible when-meta="is_answer_print_17"}
+
+::: answer
+
+On retient le modèle binomial négatif, préféré aux critères AIC et BIC et
+meilleur pour reproduire le nombre de patients sans crise. On y lit le rate
+ratio de la variable `programme` et le test de significativité associé.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(coef(modele_nb)["programme"])
+summary(modele_nb)$coefficients["programme", "Pr(>|z|)"]
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(coef(modele_nb)["programme"])
+summary(modele_nb)$coefficients["programme", "Pr(>|z|)"]
+```
+:::
+
+Le rate ratio ajusté vaut $\exp(-0,447) \approx 0,64$, avec une $p$-valeur de
+0,001.
+
+**Conclusion.** À statut tabagique et âge égaux, les patients ayant suivi le
+programme d'éducation thérapeutique ont en moyenne **36 % de crises d'asthme en
+moins** sur l'année de suivi, et cet effet est **statistiquement significatif**
+au seuil de 5 %.
+
+:::
+
+:::
+
