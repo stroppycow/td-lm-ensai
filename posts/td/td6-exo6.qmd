@@ -226,7 +226,7 @@ data_crises_asthme |>
 :::
 
 Le rate ratio brut vaut environ $1,58 / 2,24 \approx 0,71$ : les patients ayant
-suivi le programme déclarent en moyenne 29 % de crises en moins.
+suivi le programme déclarent en moyenne 29 % de crises en moins.
 
 
 ::: {.panel-tabset group="language"}
@@ -252,10 +252,10 @@ data_crises_asthme |>
 :::
 
 Ce ratio brut ne suffit cependant pas pour conclure à l'efficacité du programme, car les deux groupes ne sont pas comparables a priori : la répartition du tabagisme diffère
-(nettement plus de fumeurs actuels dans le groupe « programme », 32,6 % contre
-20,0 %, et légèrement plus de patients plus âgés). Le tabagisme étant associé à
+(nettement plus de fumeurs actuels dans le groupe « programme », 32,6 % contre
+20,0 %, et légèrement plus de patients plus âgés). Le tabagisme étant associé à
 la fois au suivi du programme et au nombre de crises, il s'agit d'un facteur de
-confondance : le ratio brut mélange l'effet du programme et celui du tabac. 
+confusion : le ratio brut mélange l'effet du programme et celui du tabac. 
 
 :::
 
@@ -289,7 +289,7 @@ Une régression linéaire classique pose deux problèmes ici :
 
 C'est le cadre naturel des modèles linéaires généralisés (GLM) : la
 réponse de comptage sera modélisée par une loi de Poisson et le lien
-log garantira des prédictions positives (cf. question suivante).
+log garantira des prédictions positives.
 
 :::
 
@@ -299,7 +299,7 @@ log garantira des prédictions positives (cf. question suivante).
 
 Ajuster un modèle log-linéaire de Poisson pour répondre au problème, en
 rappelant l'équation du modèle estimé. Commenter le signe de chaque coefficient
-et tester la significativité de chaque variable au seuil de 5 %.
+et tester la significativité de chaque variable au seuil de 5 %.
 
 ::: {.content-visible when-meta="is_answer_print_5"}
 
@@ -318,7 +318,7 @@ $$
 où $\textbf{1}_{\texttt{tabac}=\texttt{Ancien},i}$ vaut 1 si
 $\texttt{tabac}=\texttt{Ancien}$ pour le patient $i$ et 0 sinon (idem pour
 $\texttt{Actuel}$). La modalité $\texttt{Non\_fumeur}$ sert de référence
-(conformément à la question 1).
+(conformément à la [question 1](#question-1)).
 
 On ajuste ce modèle avec la fonction `glm`.
 
@@ -359,7 +359,7 @@ sens de l'effet sur le nombre attendu de crises :
   ont un nombre attendu de crises plus élevé que les non-fumeurs ;
 - $\hat{\beta}_1 = 0,220 > 0$ ($\texttt{tabacAncien}$) : les anciens fumeurs
   semblent faire un peu plus de crises que les non-fumeurs, mais l'effet est
-  non significatif au seuil de 5 % ($p = 0,087$) ;
+  non significatif au seuil de 5 % ($p = 0,087$) ;
 - $\hat{\beta}_3 = -0,479 < 0$ ($\texttt{programme}$) : le programme est
   associé à une baisse du nombre attendu de crises ;
 - $\hat{\beta}_4 = 0,019 > 0$ ($\texttt{age}$) : le nombre attendu de crises
@@ -369,7 +369,7 @@ sens de l'effet sur le nombre attendu de crises :
 
 Les tests de Wald donnent des $p$-valeurs inférieures à
 0,001 pour $\texttt{tabacActuel}$, $\texttt{programme}$ et $\texttt{age}$ :
-ces trois effets sont significatifs au seuil de 5 %. Seul le coefficient
+ces trois effets sont significatifs au seuil de 5 %. Seul le coefficient
 « ancien fumeur » ne l'est pas ($p = 0,087$).
 
 ::: {.callout-note collapse="true"}
@@ -380,7 +380,7 @@ ratio** : par exemple $\exp(0,694) \approx 2,00$, donc à programme et âge
 égaux, un fumeur actuel a en moyenne deux fois plus de crises qu'un
 non-fumeur. De même, $\exp(-0,479) \approx 0,62$ : le programme divise le
 nombre attendu de crises par environ 1,6 (on calculera son intervalle de
-confiance à la question 8).
+confiance à la [question 8](#question-8)).
 :::
 
 :::
@@ -395,7 +395,7 @@ Tester l'effet global de $\texttt{tabac}$ par un test de déviance.
 
 ::: answer
 
-La question précédente a montré qu'une des deux modalités du facteur
+La [question précédente](#question-5) a montré qu'une des deux modalités du facteur
 $\texttt{tabac}$ ($\texttt{Ancien}$) n'est pas significative seule. On teste
 donc globalement l'apport du facteur tabac : on ajuste le modèle sans
 $\texttt{tabac}$ et on compare les deux modèles emboîtés par la différence de
@@ -508,16 +508,16 @@ un fumeur actuel de 50 ans ayant suivi le programme ferait en moyenne environ
 ## Question 8
 
 Calculer le rate ratio associé au programme et son intervalle de confiance à
-95 %. Interpréter puis comparer au rate ratio brut obtenu à la question 3.
+95 %. Interpréter puis comparer au rate ratio brut obtenu à la [question 3](#question-3).
 
 ::: {.content-visible when-meta="is_answer_print_8"}
 
 ::: answer
 
-Le rate ratio ajusté vaut $\exp(\hat{\beta}_3)$. Puisqu'un IC à 95 % pour
-$\hat{\beta}_3$ est $\hat{\beta}_3 \pm 1,96 \times SE(\hat{\beta}_3)$,
-un IC à 95 % pour le rate ratio s'obtient en exponentiant les bornes :
-$\exp(\hat{\beta}_3 \pm 1,96 \times SE(\hat{\beta}_3))$.
+Le rate ratio ajusté vaut $\exp(\hat{\beta}_3)$. Puisqu'un IC à 95 % pour
+$\hat{\beta}_3$ est $\hat{\beta}_3 \pm 1,96 \times \widehat{\sigma}_{\hat{\beta}_3}$,
+un IC à 95 % pour le rate ratio s'obtient en appliquant la fonction exponentielle sur chaque borne :
+$\exp(\hat{\beta}_3 \pm 1,96 \times \widehat{\sigma}_{\hat{\beta}_3})$.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -531,7 +531,7 @@ se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
 # Rate ratio ajusté
 exp(beta_prog)
 
-# Intervalle de confiance à 95 %
+# Intervalle de confiance à 95 %
 exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
 ```
 
@@ -546,19 +546,19 @@ se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
 # Rate ratio ajusté
 exp(beta_prog)
 
-# Intervalle de confiance à 95 %
+# Intervalle de confiance à 95 %
 exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
 ```
 :::
 
-On obtient $RR = \exp(-0,479) \approx 0,62$ avec un IC à 95 % de
+On obtient $RR = \exp(-0,479) \approx 0,62$ avec un IC à 95 % de
 $[0,50\ ;\ 0,76]$. À statut tabagique et âge égaux, le programme est donc
-associé à environ 38 % de crises en moins, et cet effet est significatif
+associé à environ 38 % de crises en moins, et cet effet est significatif
 (l'IC ne contient pas 1).
 
 Le rate ratio ajusté est plus éloigné de 1 que le rate ratio brut de la
-question 3 ($0,71$). C'est la conséquence attendue de la confusion mise en
-évidence à la question 3 : le programme a recruté davantage de fumeurs actuels
+[question 3](#question-3) ($0,71$). C'est la conséquence attendue de la confusion mise en
+évidence à la [question 3](#question-3) : le programme a recruté davantage de fumeurs actuels
 et de patients un peu plus âgés, qui font plus de crises ; cette composition
 défavorable masquait en partie l'effet du programme dans la comparaison
 brute.
@@ -596,8 +596,8 @@ exp(10 * coef(modele_poisson)["age"])
 ```
 :::
 
-On obtient $\exp(10 \times 0,019) \approx 1,21$ : à tabagisme et programme
-égaux, le nombre attendu de crises augmente d'environ 21 % par tranche de 10
+On obtient $\exp(10 \times 0,019) \approx 1,21$ :  à statut tabagique et programme
+égaux, le nombre attendu de crises augmente d'environ 21 % par tranche de 10
 ans d'âge supplémentaires.
 
 :::
@@ -642,7 +642,7 @@ exp(
 :::
 
 On obtient $\exp(0,694 - 0,220) \approx 1,61$ : à programme et âge égaux, un
-fumeur actuel a en moyenne environ 61 % de crises en plus qu'un ancien fumeur.
+fumeur actuel a en moyenne environ 61 % de crises en plus qu'un ancien fumeur.
 
 :::
 
@@ -671,7 +671,7 @@ $D$ très supérieure à ce que prévoit cette loi signale un mauvais ajustement
 deviance(modele_poisson)
 df.residual(modele_poisson)
 
-# Quantile à 95 % du chi2 à n - p degrés de liberté
+# Quantile à 95 % du chi2 à n - p degrés de liberté
 qchisq(0.95, df.residual(modele_poisson))
 
 # p-valeur du test d'adéquation
@@ -687,7 +687,7 @@ qchisq(0.95, df.residual(modele_poisson))
 deviance(modele_poisson)
 df.residual(modele_poisson)
 
-# Quantile à 95 % du chi2 à n - p degrés de liberté
+# Quantile à 95 % du chi2 à n - p degrés de liberté
 qchisq(0.95, df.residual(modele_poisson))
 
 # p-valeur du test d'adéquation
@@ -696,14 +696,14 @@ qchisq(0.95, df.residual(modele_poisson))
 :::
 
 On obtient $D = 343,5$ pour $n - p = 195$ degrés de liberté. Sous $H_0$
-(modèle adéquat), le quantile à 95 % du $\chi^2(195)$ vaut 228,6 et la
+(modèle adéquat), le quantile à 95 % du $\chi^2(195)$ vaut 228,6 et la
 $p$-valeur vaut $1 - \texttt{pchisq}(343,5,\ 195) \approx 3 \times 10^{-10}$ :
-on **rejette l'adéquation** du modèle de Poisson aux données.
+on rejette l'adéquation du modèle de Poisson aux données.
 
 Cette approximation repose sur de grands comptages conditionnels (et non
 simplement $n$ grand, contrairement aux autres tests de déviance du cours).
 Avec une moyenne d'environ 1,9 crise par patient, plutôt modeste, cette
-$p$-valeur doit être considérée comme indicative. La question suivante propose
+$p$-valeur doit être considérée comme indicative. La [question suivante](#question-12) propose
 une autre lecture du même symptôme : la surdispersion.
 
 :::
@@ -725,7 +725,7 @@ hypothèse.
 Le modèle de Poisson impose $\texttt{Var}(Y_i \mid X_i) = \mu_i$. Le paramètre
 de dispersion mesure l'écart entre la variance observée et cette variance
 théorique : $\hat{\varphi} = 1$ valide le modèle, $\hat{\varphi} > 1$ signale
-une **surdispersion**.
+une surdispersion.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -774,7 +774,7 @@ fois celle prévue par le modèle de Poisson, qui suppose $\varphi = 1$. La
 statistique de test vaut $(1,59 - 1)/\sqrt{2/200} \approx 5,9$, très au-delà
 des quantiles raisonnables d'une $\mathcal{N}(0,1)$ : la $p$-valeur bilatérale
 vaut $2(1 - \texttt{pnorm}(5,9)) \approx 3,6 \times 10^{-9}$. La
-surdispersion est donc **significative**.
+surdispersion est donc significative.
 
 ::: {.callout-note collapse="true"}
 ### Remarque : test unilatéral
@@ -799,18 +799,18 @@ $p$-valeurs des tests de significativité de Wald ?
 
 ::: answer
 
-- **Coefficients** : ils restent asymptotiquement sans biais. La surdispersion
+- [Coefficients]{.underline} : ils restent asymptotiquement sans biais. La surdispersion
   ne fausse donc pas l'estimation des effets (les rate ratios calculés
   précédemment restent valables).
-- **Erreurs standards** : elles sont **sous-estimées** par le modèle de
+- [Erreurs standards]{.underline} : elles sont sous-estimées par le modèle de
   Poisson, qui ignore la variance excédentaire.
-- **$p$-valeurs** : les intervalles de confiance sont trop étroits et les
+- [$p$-valeurs]{.underline} : les intervalles de confiance sont trop étroits et les
   $p$-valeurs des tests de Wald trop petites, avec un risque accru de
-  **faux positifs** (déclarer significatifs des effets qui ne le sont pas).
+  faux positifs (déclarer significatifs des effets qui ne le sont pas).
 
 Il faut donc corriger l'inférence, soit par une approche robuste
-(quasi-Poisson, question 14), soit en modélisant explicitement la
-surdispersion (binomiale négative, question 15).
+(quasi-Poisson, [question 14](#question-14), soit en modélisant explicitement la
+surdispersion (binomiale négative, [question 15](#question-15)).
 
 :::
 
@@ -1037,9 +1037,9 @@ Le rate ratio ajusté vaut $\exp(-0,447) \approx 0,64$, avec une $p$-valeur de
 0,001.
 
 **Conclusion.** À statut tabagique et âge égaux, les patients ayant suivi le
-programme d'éducation thérapeutique ont en moyenne **36 % de crises d'asthme en
+programme d'éducation thérapeutique ont en moyenne **36 % de crises d'asthme en
 moins** sur l'année de suivi, et cet effet est **statistiquement significatif**
-au seuil de 5 %.
+au seuil de 5 %.
 
 :::
 
