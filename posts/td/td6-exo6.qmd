@@ -1,5 +1,5 @@
 ---
-title: "TD 6 - Exercice 6 - Fourmis"
+title: "TD 6 - Exercice 6 - Crises d'asthme"
 lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
@@ -13,13 +13,11 @@ format:
 webr:
   render-df: gt-interactive
   resources:
-    - ./../../data/Fourmis.txt
+    - ./../../data/crises_asthme.csv
   packages:
       - dplyr
       - readr
       - ggplot2
-      - gridExtra
-      - tidyr
       - MASS
 editor: 
   mode: source
@@ -40,28 +38,56 @@ custom-callout:
 {{< include ./../../_extensions/conditionnal.qmd >}}
 {{< include ./../../_extensions/r-wasm/live/_knitr.qmd >}}
 
-Le but de l’étude est d’étudier la diversité des fourmis
-sur le site expérimental des Nourragues en Guyane Française.
-On a prélevé 1 m² de litière en plusieurs endroits de 4 forêts différentes
-(la forêt de plateau $\texttt{GPWT}$, la foret de liane $\texttt{FLWT}$,
-la foret de transition $\texttt{FTWT}$,
-et la forêt d’Inselberg $\texttt{INWT}$).
-Chaque échantillon a été pesé (variable $\texttt{Weight}$) et le nombre
-d’espèces différentes présentes dans l’échantillon a été
-relevé (variable $\texttt{Effectifs}$). Enfin les conditions de recueil
-(humides ou sèches, variable  $\texttt{Conditions}$) ont été notées pour
-tester leur influence sur la présence des fourmis.
+Un service de pneumologie veut savoir si un
+programme d’éducation thérapeutique réduit le nombre de crises d’asthme. 200 patients
+asthmatiques adultes ont tous été suivis pendant 12 mois. La variable réponse est le nombre
+de crises survenues pendant cette année de suivi. Le fichier
+[`crises_asthme.csv`](./../../data/crises_asthme.csv) (données
+simulées) contient une ligne par patient et les variables suivantes : 
+
+- $\texttt{tabac}$ (qualitative à 3 modalités : $\texttt{Non\_fumeur}$, $\texttt{Ancien}$ , $\texttt{Actuel}$) ;
+- $\texttt{programme}$ (binaire : 1 si le patient a suivi le
+programme) ; 
+- $\texttt{age}$ (quantitative) ;
+- $\texttt{crises}$ (nombre de crises).
+
 
 ## Question 1
 
-Importer les données sous {{< iconify logos:r-lang >}} et transformer
-les variables catégorielles en facteur.
+Importer ces données sous {{< iconify logos:r-lang >}}, vérifier les types des variables et définir $\texttt{Non\_fumeur}$ comme modalité de référence de $\texttt{tabac}$.
+
+
 
 ::: {.content-visible when-meta="is_answer_print_1"}
-::: answer 
 
-On charge les données du fichier `Fourmis.txt` en {{< iconify logos:r-lang >}} sous forme de
+::: answer
+
+On regarde le contenu du fichier `crises_asthme.csv` avant de l’importer en {{< iconify logos:r-lang >}} :
+
+
+```{webr}
+#| envir: baser
+#| autorun: true
+#| edit: false
+#| echo: false
+readLines("data/crises_asthme.csv", n = 5, encoding = "UTF-8") |>
+  paste0(collapse = "\n") |>
+  cat()
+```
+
+
+Il s’agit d’un fichier plat dont le séparateur est le point-virgule (`;`). La première ligne contient un en-tête qui indique le nom des variables.
+
+
+On charge les données du fichier `crises_asthme.csv` en {{< iconify logos:r-lang >}} sous forme de
 `data.frame`.
+
+L'argument `colClasses` (version base R) ou `col_types` (version tidyverse)
+permet de fixer la classe de chaque colonne dès l'import : `patient_id`, `programme`, `age` et `crises` en
+entiers, `tabac` en facteus. Sans cet argument, les colonnes
+contenant du texte seraient importées comme des chaînes de caractères
+(`character`) et il faudrait les convertir ensuite, par exemple avec
+`as.factor()`.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -69,13 +95,21 @@ On charge les données du fichier `Fourmis.txt` en {{< iconify logos:r-lang >}} 
 ```{webr}
 #| envir: baser
 #| autorun: true
-data_fourmis <- read.csv(
-  file = 'data/Fourmis.txt',
-  sep = ",",
+data_crises_asthme <- read.csv(
+  file = "data/crises_asthme.csv",
   header = TRUE,
-  colClasses = c("integer", "numeric", "factor", "factor")
+  sep = ";",
+  colClasses = c(
+    "patient_id"="integer",
+    "tabac"="factor",
+    "programme"="integer",
+    "age"="integer",
+    "crises"="integer"
+  )
 )
-data_fourmis
+# On choisit Non_fumeur comme modalité de référence pour la variable tabac
+data_crises_asthme$tabac <- relevel(factor(data_crises_asthme$tabac), ref="Non_fumeur")
+data_crises_asthme
 ```
 
 ### Tidyverse
@@ -83,35 +117,24 @@ data_fourmis
 ```{webr}
 #| envir: tdv
 #| autorun: true
-data_fourmis <- readr::read_delim(
-  file = "data/Fourmis.txt",
+data_crises_asthme <- readr::read_delim(
+  file = "data/crises_asthme.csv",
+  col_names = c("patient_id", "tabac", "programme", "age", "crises"),
   col_types = readr::cols(
     readr::col_integer(),
-    readr::col_number(),
-    readr::col_factor(level = c("FLWT", "FTWT", "GPWT", "INWT")),
-    readr::col_factor(level = c("Dry", "Wet"))
+    readr::col_factor(levels=c("Non_fumeur", "Ancien", "Actuel")),
+    readr::col_integer(),
+    readr::col_integer(),
+    readr::col_integer()
   ),
-  delim = ","
+  delim = ";",
+  skip = 1
 )
-data_fourmis
+data_crises_asthme
 ```
 :::
 
-La variable $\texttt{Effectifs}$ correspondant au nombre d'espèces différentes de
-fourmis dans l'échantillon prélevé est une variable de comptage. On
-l'importe comme `integer`.
-
-La variable $\texttt{Weight}$ contient le poids des échantillons. C'est une
-variable quantitative, on l'importe en `numeric`.
-
-La variable $\texttt{Site}$ indique la provenance des différents échantillons
-($\texttt{GPWT}$ : forêt de plateau, $\texttt{FLWT}$ forêt de lianes, $\texttt{FTWT}$ forêt de
-transition, et $\texttt{INWT}$ forêt d'Iselberg). C'est une variable
-catégorielle. On l'importe en `factor`.
-
-La variable $\texttt{Conditions}$ nous renseigne sur les conditions de recueil de
-l'échantillon. C'est une variable catégorielle avec deux modalités :
-$\texttt{Dry}$ (sec) et $\texttt{Wet}$ (humide) qu'on importe donc en `factor`.
+Les données des 200 patients déclarés dans l'énoncé sont bien importées.
 
 :::
 
@@ -119,224 +142,65 @@ $\texttt{Dry}$ (sec) et $\texttt{Wet}$ (humide) qu'on importe donc en `factor`.
 
 ## Question 2
 
-Effectuer une petite étude descriptive pour identifier un lien éventuel entre le nombre
-d’espèces observé et les autres variables à disposition.
+Calculer le nombre moyen de crises par an selon le statut tabagique, puis selon
+$\texttt{programme}$.
 
 ::: {.content-visible when-meta="is_answer_print_2"}
+
 ::: answer
 
-**Lien entre $\texttt{Weight}$ et $\texttt{Effectifs}$**
 
 ::: {.panel-tabset group="language"}
-#### Base R
+### Base R
 
 ```{webr}
 #| envir: baser
 #| autorun: true
-plot(
-  x = data_fourmis$Weight,
-  y = data_fourmis$Effectifs, 
-  xlab = "Poids de l'échantillon", 
-  ylab = "Nombre d'espèces différentes",
-)
-grid()
+tapply(X = data_crises_asthme$crises, INDEX =data_crises_asthme$tabac, FUN = mean)
+tapply(X = data_crises_asthme$crises, INDEX =data_crises_asthme$programme, FUN = mean)
 ```
 
-#### Tidyverse
+### Tidyverse
 
 ```{webr}
 #| envir: tdv
 #| autorun: true
-ggplot2::ggplot(
-  data = data_fourmis,
-  mapping = ggplot2::aes(x = Weight, y = Effectifs)
-) +
-  ggplot2::geom_point() +
-  ggplot2::labs(
-    x = "Poids de l'échantillon",
-    y = "Nombre d'espèces différentes"
-  ) +
-  ggplot2::theme_light() 
+data_crises_asthme |>
+  dplyr::group_by(tabac) |>
+  dplyr::summarise(mean(crises))
+
+data_crises_asthme |>
+  dplyr::group_by(programme) |>
+  dplyr::summarise(mean(crises))
 ```
 :::
 
-Ce nuage de point ne permet pas de mettre en évidence un lien entre le
-poids de l'échantillon et l'effectif de fourmis présent.
+Le nombre moyen de crises annuelles augmente avec le statut tabagique : il est
+d'environ 1,5 crise chez les non-fumeurs, 2,0 chez les anciens fumeurs et 2,6
+chez les fumeurs actuels.
 
-::: {.panel-tabset group="language"}
-#### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-par(mfrow = c(2,2))
-lapply(
-  X = levels(data_fourmis$Site),
-  FUN = function(site){
-    plot(
-      x = data_fourmis[data_fourmis$Site == site, "Weight"],
-      y = data_fourmis[data_fourmis$Site == site, "Effectifs"],
-      xlab = "Poids de l'échantillon", 
-      ylab = "Nombre d'espèces différentes",
-      main = site
-    )
-    grid()
-  }
-) |> invisible()
-```
-
-#### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-par(mfrow = c(2,2))
-g <- lapply(
-  X = levels(data_fourmis$Site),
-  FUN = function(site){
-    ggplot2::ggplot(
-      data = data_fourmis |> dplyr::filter(Site == site),
-      mapping = ggplot2::aes(x = Weight, y = Effectifs, main = site)
-    ) +
-      ggplot2::geom_point() +
-      ggplot2::labs(
-        x = "Poids de l'échantillon",
-        y = "Nombre d'espèces différentes"
-      ) +
-      ggplot2::ggtitle(label= site) + 
-      ggplot2::theme_light() 
-  }
-)
-gridExtra::grid.arrange(grobs = g, layout_matrix = matrix(1:4, ncol = 2))
-```
-:::
-
-En distinguant par type de forêt un lien croissant semble exister pour
-les forêts $\texttt{FLWT}$ et $\texttt{GPWT}$.
-
-**Lien entre $\texttt{Site}$ et $\texttt{Effectifs}$**
-
-::: {.panel-tabset group="language"}
-#### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-boxplot(
-  Effectifs ~ Site,
-  data = data_fourmis,
-  main = "Distribution du nombre d'espèces de fourmis en fonction du site de prélèvement"
-)
-```
-
-#### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-ggplot2::ggplot(
-  data = data_fourmis,
-  mapping = ggplot2::aes(x = Site, y = Effectifs)
-) +
-  ggplot2::geom_boxplot() +
-  ggplot2::labs(
-    title = "Distribution du nombre d'espèces de fourmis en fonction du site de prélèvement"
-  ) +
-  ggplot2::theme_minimal()
-```
-:::
-
-Un lien semble exister entre le type de forêt et le nombre d'espèces de
-fourmis.
-
-**Lien entre $\texttt{Conditions}$ et $\texttt{Effectifs}$**
-
-::: {.panel-tabset group="language"}
-#### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-boxplot(
-  Effectifs ~ Conditions,
-  data = data_fourmis,
-  main = "Distribution du nombre d'espèces de fourmis en fonction des conditions de recueil"
-)
-```
-
-#### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-ggplot2::ggplot(
-  data = data_fourmis,
-  mapping = ggplot2::aes(x = Conditions, y = Effectifs)
-) +
-  ggplot2::geom_boxplot() +
-  ggplot2::labs(
-    title = "Distribution du nombre d'espèces de fourmis en fonction des conditions de recueil"
-  ) +
-  ggplot2::theme_minimal()
-```
-:::
-
-Aucune relation ne semble exister entre les conditions de recueil et le
-nombre d'espèces de fourmis.
+Par ailleurs, les patients ayant suivi le programme
+d'éducation thérapeutique déclarent en moyenne 1,6 crise contre 2,2 pour ceux
+qui ne l'ont pas suivi.
 
 :::
 
 :::
+
+
 
 ## Question 3
 
-Modéliser par un modèle log-linéaire de Poisson la variable $\texttt{Effectifs}$ en fonction
-de toutes les variables à disposition, en incluant toutes leurs interactions possibles.
-Analyser la sortie du modèle.
+Calculer le rate ratio brut du nombre de crises selon que « $\texttt{programme}=1$ »
+ou « $\texttt{programme}=0$ ». Pourquoi ce ratio brut ne suffit-il pas pour conclure sur l’efficacité du programme ?
 
 ::: {.content-visible when-meta="is_answer_print_3"}
+
 ::: answer
 
-Le modèle log-linéaire de Poisson de la variables $\texttt{Effectifs}$ en
-fonction de toutes les variables à disposition s'écrit :
-
-$$
-\begin{align*}
-\texttt{Effectifs}&|(\texttt{Weight}, \texttt{Site},\texttt{Conditions}) \sim \mathcal{P}(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions}))
-\end{align*}
-$$
-
-avec
-
-$\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right)$
-
-$$
-\begin{align*}
-= &\ \ \ \ \ \beta_0 \\ 
-&+ \beta_1\texttt{Weight} \\
-&+ \beta_2\textbf{1}_{\texttt{Site}=\texttt{FTWT}}+\beta_3\textbf{1}_{\texttt{Site}=\texttt{GPWT}}+\beta_4\textbf{1}_{\texttt{Site}=\texttt{INWT}} \\
-&+ \beta_5\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
-&+ \beta_6\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}+\beta_7\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}+\beta_8\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}} \\
-&+ \beta_9\texttt{Weight}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
-&+ \beta_{10}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{11}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{12}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\ 
-&+ \beta_{13}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} +\beta_{14}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}+\beta_{15}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
-\end{align*}
-$$
-
-Il y a 16 paramètres à estimer.
-
-On peut représenter la modélisation de
-$\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right)$
-dans un tableau à double entrée.
-
-|   | $\texttt{Conditions}=\texttt{"Dry"}$ | $\texttt{Conditions}=\texttt{"Wet"}$ |
-|------------------------|------------------------|------------------------|
-| $\texttt{Site}=\texttt{"FLWT"}$ | $\beta_0+\beta_1\texttt{Weight}$ | $\beta_0+\beta_5+(\beta_1+\beta_9)\texttt{Weight}$ |
-| $\texttt{Site}=\texttt{"FTWT"}$ | $\beta_0+\beta_2+(\beta_1+\beta_{6})\texttt{Weight}$ | $\beta_0+\beta_2+\beta_5+\beta_{10}+(\beta_1+\beta_6+\beta_9+\beta_{13})\texttt{Weight}$ |
-| $\texttt{Site}=\texttt{"GPWT"}$ | $\beta_0+\beta_3+(\beta_1+\beta_{7})\texttt{Weight}$ | $\beta_0+\beta_3+\beta_5+\beta_{11}+(\beta_1+\beta_7+\beta_9+\beta_{14})\texttt{Weight}$ |
-| $\texttt{Site}=\texttt{"INWT"}$ | $\beta_0+\beta_4+(\beta_1+\beta_{8})\texttt{Weight}$ | $\beta_0+\beta_4+\beta_5+\beta_{12}+(\beta_1+\beta_8+\beta_9+\beta_{15})\texttt{Weight}$ |
-
-On ajuste le modèle avec la fonction `glm`.
+La durée de suivi étant identique pour tous les patients (12 mois), le rate
+ratio brut s'obtient comme le rapport des nombres moyens de crises dans les deux
+groupes.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -344,12 +208,9 @@ On ajuste le modèle avec la fonction `glm`.
 ```{webr}
 #| envir: baser
 #| autorun: true
-modele_q3 <- glm(
-  formula = Effectifs ~ Weight*Site*Conditions,
-  family = poisson(),
-  data = data_fourmis
-)
-summary(modele_q3)
+mean_prog1 <- mean(data_crises_asthme$crises[data_crises_asthme$programme == 1])
+mean_prog0 <- mean(data_crises_asthme$crises[data_crises_asthme$programme == 0])
+mean_prog1 / mean_prog0
 ```
 
 ### Tidyverse
@@ -357,249 +218,78 @@ summary(modele_q3)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-modele_q3 <- glm(
-  formula = Effectifs ~ Weight*Site*Conditions,
-  family = poisson(),
-  data = data_fourmis
-)
-summary(modele_q3)
+data_crises_asthme |>
+  dplyr::group_by(programme) |>
+  dplyr::summarise(mean_crises = mean(crises)) |>
+  dplyr::mutate(rate_ratio = mean_crises / mean_crises[programme == 0])
 ```
 :::
 
-Une analyse rapide des résultats de la sortie donnée par la fonction
-`summary` met en évidence de nombreux coefficients non significatifs.
-Cependant, l’interaction triple semblerait pertinente car certains
-coefficients associés sont significatifs au seuil 5 %. Ainsi, le
-coefficient associé à la variable $\texttt{Weight}$ ne varie pas de manière
-significative lorsqu’on considère uniquement le site ou les conditions
-séparément (cf. interactions doubles) mais il semble varier quand on
-prend en compte à la fois $\texttt{Site}$ et $\texttt{Conditions}$.
+Le rate ratio brut vaut environ $1,58 / 2,24 \approx 0,71$ : les patients ayant
+suivi le programme déclarent en moyenne 29 % de crises en moins.
+
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+# Composition tabagique des deux groupes (en proportions)
+prop.table(table(data_crises_asthme$tabac, data_crises_asthme$programme), margin = 2)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+data_crises_asthme |>
+  dplyr::count(tabac, programme) |>
+  dplyr::group_by(programme) |>
+  dplyr::mutate(prop = n / sum(n))
+```
+:::
+
+Ce ratio brut ne suffit cependant pas pour conclure à l'efficacité du programme, car les deux groupes ne sont pas comparables a priori : la répartition du tabagisme diffère
+(nettement plus de fumeurs actuels dans le groupe « programme », 32,6 % contre
+20,0 %, et légèrement plus de patients plus âgés). Le tabagisme étant associé à
+la fois au suivi du programme et au nombre de crises, il s'agit d'un facteur de
+confusion : le ratio brut mélange l'effet du programme et celui du tabac. 
 
 :::
 
 :::
+
+
+On souhaite désormais expliquer le nombre de crises d'asthme sur 12 mois en
+fonction du statut tabagique ($\texttt{tabac}$), de la participation au
+programme ($\texttt{programme}$) et de l'âge ($\texttt{age}$).
 
 ## Question 4
 
-En utilisant la fonction `step`, effectuer une sélection stepwise backward du meilleur
-sous-modèle du modèle précédent selon le critère AIC, puis selon le critère BIC.
-Effectuer de même une sélection stepwise forward. Comparer les choix obtenus.
+Pourquoi une régression linéaire classique n'est-elle pas adaptée pour modéliser
+cette variable ?
 
 ::: {.content-visible when-meta="is_answer_print_4"}
+
 ::: answer
 
-On met en place les différentes procédure de sélction demandées
+La variable réponse $\texttt{crises}$ est une variable de comptage : elle
+prend ses valeurs dans $\mathbb{N}$ (entiers positifs ou nuls) et sa
+distribution est très asymétrique à droite.
 
-**Backward avec l'AIC**
+Une régression linéaire classique pose deux problèmes ici :
 
-::: {.panel-tabset group="language"}
-### Base R
+- rien n'empêche le modèle de prédire des valeurs négatives, ce qui n'a pas
+  de sens pour un nombre de crises ;
+- elle suppose une variance homogène et une distribution gaussienne des
+  erreurs, hypothèses peu réalistes pour un comptage dont la variance augmente
+  en général avec la moyenne.
 
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_q4_sel_backward_aic <- step(
-  object = modele_q3,
-  trace = 0,
-  direction = "backward"
-)
-summary(modele_q4_sel_backward_aic)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_q4_sel_backward_aic <- step(
-  object = modele_q3,
-  trace = 0,
-  direction = "backward"
-)
-summary(modele_q4_sel_backward_aic)
-```
-:::
-
-**Backward avec le BIC**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_q4_sel_backward_bic <-step(
-  object = modele_q3,
-  trace = 0,
-  direction = "backward",
-  k = log(nrow(data_fourmis))
-)
-summary(modele_q4_sel_backward_bic)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_q4_sel_backward_bic <- step(
-  object = modele_q3,
-  trace = 0,
-  direction = "backward",
-  k = log(nrow(data_fourmis))
-)
-summary(modele_q4_sel_backward_bic)
-```
-:::
-
-**Foreward avec l'AIC**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_q4_sel_forward_aic <- step(
-  object = glm(
-    formula = Effectifs ~ 1,
-    family = poisson(),
-    data = data_fourmis
-  ),
-  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
-  trace = 0,
-  direction = "forward"
-)
-summary(modele_q4_sel_forward_aic)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_q4_sel_forward_aic <- step(
-  object = glm(
-    formula = Effectifs ~ 1,
-    family = poisson(),
-    data = data_fourmis
-  ),
-  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
-  trace = 0,
-  direction = "forward"
-)
-summary(modele_q4_sel_forward_aic)
-```
-:::
-
-**Foreward avec le BIC**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_q4_sel_forward_bic <- step(
-  object = glm(
-    formula = Effectifs ~ 1,
-    family = poisson(),
-    data = data_fourmis
-  ),
-  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
-  trace = 0,
-  direction = "forward",
-  k = log(nrow(data_fourmis))
-)
-summary(modele_q4_sel_forward_bic)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_q4_sel_forward_bic <- step(
-  object = glm(
-    formula = Effectifs ~ 1,
-    family = poisson(),
-    data = data_fourmis
-  ),
-  scope = list(upper = Effectifs ~ Weight*Site*Conditions),
-  trace = 0,
-  direction = "forward",
-  k = log(nrow(data_fourmis))
-)
-summary(modele_q4_sel_forward_bic)
-```
-:::
-
-**Synthèse**
-
-On compare les modèles sélectionnés :
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-data.frame(
-  `Méthode` = c("Backward", "Backward", "Forward", "Forward"),
-  `Critère` = c("AIC", "BIC", "AIC", "BIC"),
-  `Formula` = c(
-    strsplit(toString(modele_q4_sel_backward_aic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_backward_bic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_forward_aic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_forward_bic$call), ",")[[1]][2]
-  ),
-  AIC = c(
-    AIC(modele_q4_sel_backward_aic),
-    AIC(modele_q4_sel_backward_bic),
-    AIC(modele_q4_sel_forward_aic),
-    AIC(modele_q4_sel_forward_bic)
-  ),
-  BIC = c(
-    BIC(modele_q4_sel_backward_aic),
-    BIC(modele_q4_sel_backward_bic),
-    BIC(modele_q4_sel_forward_aic),
-    BIC(modele_q4_sel_forward_bic)
-  )
-)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-data.frame(
-  `Méthode` = c("Backward", "Backward", "Forward", "Forward"),
-  `Critère` = c("AIC", "BIC", "AIC", "BIC"),
-  `Formula` = c(
-    strsplit(toString(modele_q4_sel_backward_aic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_backward_bic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_forward_aic$call), ",")[[1]][2],
-    strsplit(toString(modele_q4_sel_forward_bic$call), ",")[[1]][2]
-  ),
-  AIC = c(
-    AIC(modele_q4_sel_backward_aic),
-    AIC(modele_q4_sel_backward_bic),
-    AIC(modele_q4_sel_forward_aic),
-    AIC(modele_q4_sel_forward_bic)
-  ),
-  BIC = c(
-    BIC(modele_q4_sel_backward_aic),
-    BIC(modele_q4_sel_backward_bic),
-    BIC(modele_q4_sel_forward_aic),
-    BIC(modele_q4_sel_forward_bic)
-  )
-)
-```
-:::
-
-On garderait donc le modèle général (celui de la question 3) selon AIC
-et le modèle le plus simple `Site+Weight` selon le BIC.
+C'est le cadre naturel des modèles linéaires généralisés (GLM) : la
+réponse de comptage sera modélisée par une loi de Poisson et le lien
+log garantira des prédictions positives.
 
 :::
 
@@ -607,78 +297,90 @@ et le modèle le plus simple `Site+Weight` selon le BIC.
 
 ## Question 5
 
-L’incohérence dans les sélections backward et forward précédentes suggère qu’il y a
-peut-être un sous-modèle alternatif (non testé par ces algorithmes) encore meilleur.
-Cela nous incite à effectuer une sélection exhaustive du meilleur sous-modèle, comme
-le propose la fonction `regsubsets` en régression linéaire. Malheureusement cette
-dernière ne fonctionne pas avec le modèle de Poisson. Si on voulait implémenter
-cette sélection exhaustive nous-même, justifier qu’il y aurait 30 sous-modèles (avec
-constante) à tester, en comptant le modèle le plus général.
+Ajuster un modèle log-linéaire de Poisson pour répondre au problème, en
+rappelant l'équation du modèle estimé. Commenter le signe de chaque coefficient
+et tester la significativité de chaque variable au seuil de 5 %.
 
 ::: {.content-visible when-meta="is_answer_print_5"}
 
 ::: answer
 
-On peut découper le combinaison de paramétrage pour l'ordonnée à
-l'origine et pour la pente associée à la variable $\texttt{Weight}$. L'ensemble
-des combinaisons possibles de sous-modèle sera ainsi le produit
-cartésien de ces deux sous ensembles.
+Le modèle log-linéaire de Poisson suppose que, conditionnellement aux variables
+explicatives, le nombre de crises du patient $i$ suit une loi de Poisson
+$\mathcal{P}(\mu_i)$ avec :
 
-**Choix pour l'ordonnée à l'origine**
+$$
+\log(\mu_i) = \beta_0 + \beta_1 \textbf{1}_{\texttt{tabac}=\texttt{Ancien},i}
++ \beta_2 \textbf{1}_{\texttt{tabac}=\texttt{Actuel},i}
++ \beta_3 \texttt{programme}_i + \beta_4 \texttt{age}_i
+$$
 
-Il y a 5 possibilités pour l'ordonnée à l'origine pour un modèle avec
-une constante.
+où $\textbf{1}_{\texttt{tabac}=\texttt{Ancien},i}$ vaut 1 si
+$\texttt{tabac}=\texttt{Ancien}$ pour le patient $i$ et 0 sinon (idem pour
+$\texttt{Actuel}$). La modalité $\texttt{Non\_fumeur}$ sert de référence
+(conformément à la [question 1](#question-1)).
 
--   Une constante unique : `1`
--   Une constante par type de forêt : `Site`
--   Une constante selon les conditions de recueil : `Conditions`
--   Une constante qui additionne l'effet du type de forêt et les
-    conditions de recueil : `Site + Conditions`
--   Une constante par croisement du type de forêt et conditions de
-    recueil : `Site:Conditions`
+On ajuste ce modèle avec la fonction `glm`.
 
-**Choix pour la pente associée à la variable $\texttt{Weight}$**
-
--   Pente nulle qui signifie l'absence d'effet du poids de l'échantillon :   `0*Weight`
--   Une pente unique : `Weight`
--   Une pente type de forêt : `Weight:Site`
--   Une pente selon les conditions de recueil : `Weight:Conditions`
--   Une pente qui additionne l'effet du type de forêt et les conditions
-    de recueil : `Weight:Site + Weight:Conditions`
--   Une pente par croisement du type de forêt et conditions de recueil :
-    `Weight:Site:Conditions`
-
-Il y a donc $5 \times 6 = 30$ modèles possibles.
-
-::: {.callout-note collapse="true"}
-### Compléments : Implémentation de la recherche exhaustive
-
-On pourrait implémenter soi-même la recherche exhaustive avec quelques
-lignes de codes en {{< iconify logos:r-lang >}}. Ce n'est pas immédiat et donc pas demandé dans
-l'exercice.
+::: {.panel-tabset group="language"}
+### Base R
 
 ```{webr}
 #| envir: baser
 #| autorun: true
-data_combinaisons <- expand.grid(list(
-  constante = c("1", "Site", "Conditions", "Site + Conditions", "Site:Conditions"),
-  pente = c("0*Weight", "Weight" ,"Weight:Site", "Weight:Conditions", "Weight:Site + Weight:Conditions", "Weight:Site:Conditions")
-))
-combinaisons <- paste0(
-  "Effectifs ~ ",
-  data_combinaisons$constante,
-  " + ",
-  data_combinaisons$pente
+modele_poisson <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = poisson,
+  data = data_crises_asthme
 )
-
-lapply(
-  X = combinaisons,
-  FUN = function(x){
-    estimation <-  glm(formula = x, family = poisson(), data = data_fourmis)
-    data.frame(formula = x, AIC = AIC(estimation), BIC = BIC(estimation))
-  }
-) |> do.call(what = rbind.data.frame)
+summary(modele_poisson)
 ```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_poisson <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = poisson,
+  data = data_crises_asthme
+)
+summary(modele_poisson)
+```
+:::
+
+**Signes des coefficients**
+
+Le signe de chaque coefficient indique le
+sens de l'effet sur le nombre attendu de crises :
+
+- $\hat{\beta}_2 = 0,694 > 0$ ($\texttt{tabacActuel}$) : les fumeurs actuels
+  ont un nombre attendu de crises plus élevé que les non-fumeurs ;
+- $\hat{\beta}_1 = 0,220 > 0$ ($\texttt{tabacAncien}$) : les anciens fumeurs
+  semblent faire un peu plus de crises que les non-fumeurs, mais l'effet est
+  non significatif au seuil de 5 % ($p = 0,087$) ;
+- $\hat{\beta}_3 = -0,479 < 0$ ($\texttt{programme}$) : le programme est
+  associé à une baisse du nombre attendu de crises ;
+- $\hat{\beta}_4 = 0,019 > 0$ ($\texttt{age}$) : le nombre attendu de crises
+  augmente avec l'âge.
+
+**Significativité des coefficients**
+
+Les tests de Wald donnent des $p$-valeurs inférieures à
+0,001 pour $\texttt{tabacActuel}$, $\texttt{programme}$ et $\texttt{age}$ :
+ces trois effets sont significatifs au seuil de 5 %. Seul le coefficient
+« ancien fumeur » ne l'est pas ($p = 0,087$).
+
+::: {.callout-note collapse="true"}
+### Complément : interprétation multiplicative des coefficients
+
+Grâce au lien log, $\exp(\hat{\beta}_k)$ s'interprète comme un **rate
+ratio** : par exemple $\exp(0,694) \approx 2,00$, donc à programme et âge
+égaux, un fumeur actuel a en moyenne deux fois plus de crises qu'un
+non-fumeur. De même, $\exp(-0,479) \approx 0,62$ : le programme divise le
+nombre attendu de crises par environ 1,6 (on calculera son intervalle de
+confiance à la [question 8](#question-8)).
 :::
 
 :::
@@ -687,20 +389,18 @@ lapply(
 
 ## Question 6
 
-On admet qu’à l’issue d’une telle sélection exhaustive, le meilleur sous-modèle au
-sens de l’AIC et du BIC est celui dont les coefficients de $\texttt{Weight}$ sont déclinés en
-autant de modalités croisées que contiennent les facteurs $\texttt{Site}$ et
-$\texttt{Conditions}$ (c’est à dire 8), mais qui a une ordonnée à l’origine
-identique pour toutes les modalités croisées de $\texttt{Site}$ et
-$\texttt{Conditions}$. Estimer ce modèle, calculer son AIC et son BIC et
-comparer avec ceux des modèles sélectionnés précédemment.
+Tester l'effet global de $\texttt{tabac}$ par un test de déviance.
 
 ::: {.content-visible when-meta="is_answer_print_6"}
 
 ::: answer
 
-On estime le meilleur modèle log-linéaire de Poisson au sens du BIC et
-de l'AIC.
+La [question précédente](#question-5) a montré qu'une des deux modalités du facteur
+$\texttt{tabac}$ ($\texttt{Ancien}$) n'est pas significative seule. On teste
+donc globalement l'apport du facteur tabac : on ajuste le modèle sans
+$\texttt{tabac}$ et on compare les deux modèles emboîtés par la différence de
+déviances, à comparer à une loi du $\chi^2$ dont le nombre de degrés de
+liberté est la différence de dimension entre les deux modèles (ici 2).
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -708,13 +408,12 @@ de l'AIC.
 ```{webr}
 #| envir: baser
 #| autorun: true
-modele_q6 <- glm(
-  formula = Effectifs ~ Weight:Site:Conditions,
-  family = poisson(),
-  data = data_fourmis
+modele_sans_tabac <- glm(
+  formula = crises ~ programme + age,
+  family = poisson,
+  data = data_crises_asthme
 )
-summary(modele_q6)
-BIC(modele_q6)
+anova(modele_sans_tabac, modele_poisson, test = "Chisq")
 ```
 
 ### Tidyverse
@@ -722,18 +421,21 @@ BIC(modele_q6)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-modele_q6 <- glm(
-  formula = Effectifs ~ Weight:Site:Conditions,
-  family = poisson(),
-  data = data_fourmis
+modele_sans_tabac <- glm(
+  formula = crises ~ programme + age,
+  family = poisson,
+  data = data_crises_asthme
 )
-summary(modele_q6)
-BIC(modele_q6)
+anova(modele_sans_tabac, modele_poisson, test = "Chisq")
 ```
 :::
 
-On obtient AIC=1008 et BIC=1036.6, qui sont bien plus faibles que ceux
-des modèles retenus par sélection stepwise.
+La différence de déviances vaut 31,8, à comparer à un $\chi^2$ à 2 degrés de
+liberté : la $p$-valeur vaut $1 - \texttt{pchisq}(31,8,\ 2) \approx
+1,2 \times 10^{-7}$. On rejette donc le modèle sans $\texttt{tabac}$ : le
+tabagisme a un effet global significatif sur le nombre de crises, même si
+la modalité $\texttt{Ancien}$ ne se distingue pas significativement de la
+référence.
 
 :::
 
@@ -741,16 +443,17 @@ des modèles retenus par sélection stepwise.
 
 ## Question 7
 
-En guise d’alternative, nous souhaitons essayer d’ajuster un modèle généralisé binomial
-négatif. Si on inclut toutes les interactions possibles, cette approche semble-t-elle
-préférable au modèle de Poisson ?
+À partir des coefficients estimés, prédire le nombre moyen de crises par an
+d'un fumeur actuel de 50 ans ayant suivi le programme.
 
 ::: {.content-visible when-meta="is_answer_print_7"}
 
 ::: answer
 
-On adopte la même démarche. On estime d'abord le modèle avec le plus de
-termes. On utilise la fonction `glm.nb` du package `MASS`.
+Le modèle estimé prédit pour ce profil
+$\exp(\hat{\beta}_0 + \hat{\beta}_2 + \hat{\beta}_3 + 50\,\hat{\beta}_4)$
+crises par an. On utilise la fonction `predict` (qui fait le calcul pour nous),
+puis on vérifie le calcul à la main à partir des coefficients.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -758,11 +461,19 @@ termes. On utilise la fonction `glm.nb` du package `MASS`.
 ```{webr}
 #| envir: baser
 #| autorun: true
-modele_q7 <- MASS::glm.nb(
-  formula = Effectifs ~ Weight*Site*Conditions,
-  data = data_fourmis
+predict(
+  object = modele_poisson,
+  newdata = data.frame(tabac = "Actuel", programme = 1, age = 50),
+  type = "response"
 )
-summary(modele_q7)
+
+# Vérification manuelle à partir des coefficients estimés
+exp(
+  coef(modele_poisson)["(Intercept)"] +
+    coef(modele_poisson)["tabacActuel"] +
+    coef(modele_poisson)["programme"] +
+    50 * coef(modele_poisson)["age"]
+)
 ```
 
 ### Tidyverse
@@ -770,20 +481,25 @@ summary(modele_q7)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-modele_q7 <- MASS::glm.nb(
-  formula = Effectifs ~ Weight*Site*Conditions,
-  data = data_fourmis
+predict(
+  object = modele_poisson,
+  newdata = data.frame(tabac = "Actuel", programme = 1, age = 50),
+  type = "response"
 )
-summary(modele_q7)
+
+# Vérification manuelle à partir des coefficients estimés
+exp(
+  coef(modele_poisson)["(Intercept)"] +
+    coef(modele_poisson)["tabacActuel"] +
+    coef(modele_poisson)["programme"] +
+    50 * coef(modele_poisson)["age"]
+)
 ```
 :::
 
-Avec ce modèle, l’interaction triple semble également significative. On
-obtient AIC=992 et BIC=1046, ce qui est inférieur à l’AIC et au BIC du
-modèle de Poisson avec interaction triple (AIC=1010 et BIC=1061).
-
-Ce résultat est encourageant et nous incite à chercher le meilleur
-sous-modèle possible.
+On obtient $\exp(-0,336 + 0,694 - 0,479 + 50 \times 0,019) \approx 2,29$ :
+un fumeur actuel de 50 ans ayant suivi le programme ferait en moyenne environ
+2,3 crises par an.
 
 :::
 
@@ -791,38 +507,17 @@ sous-modèle possible.
 
 ## Question 8
 
-Après une sélection exhaustive, on admet que le meilleur sous-modèle binomial négatif
-au sens de l’AIC fait intervenir les mêmes variables que le meilleur modèle de
-Poisson. Par contre, pour le critère BIC, il s’agit du modèle ne faisant intervenir que
-$\texttt{Weight}$ et $\texttt{Site}$, dans lequel le coefficient de $\texttt{Weight}$
-varie selon $\texttt{Site}$, mais l’ordonnée
-à l’origine est constante. Estimer ces deux modèles et calculer leur AIC et BIC.
-
-::: {.callout-note collapse="true"}
-### Complément : Implémentation de la recherche exhaustive
-
-On pourrait à nouveau implémenter soi-même la recherche exhaustive avec
-quelques lignes de codes en {{< iconify logos:r-lang >}} pour retrouver le résultat de l'énoncé. Ce
-n'est toujours pas immédiat.
-
-```{webr}
-#| envir: baser
-#| autorun: true
-lapply(
-  X = combinaisons,
-  FUN = function(x){
-    estimation <-  glm.nb(formula = x, data = data_fourmis)
-    data.frame(formula = x, AIC = AIC(estimation), BIC = BIC(estimation))
-  }
-) |> do.call(what = rbind.data.frame)
-```
-:::
+Calculer le rate ratio associé au programme et son intervalle de confiance à
+95 %. Interpréter puis comparer au rate ratio brut obtenu à la [question 3](#question-3).
 
 ::: {.content-visible when-meta="is_answer_print_8"}
 
 ::: answer
 
-**Modèle binomial négatif sélectionné par l'AIC**
+Le rate ratio ajusté vaut $\exp(\hat{\beta}_3)$. Puisqu'un IC à 95 % pour
+$\hat{\beta}_3$ est $\hat{\beta}_3 \pm 1,96 \times \widehat{\sigma}_{\hat{\beta}_3}$,
+un IC à 95 % pour le rate ratio s'obtient en appliquant la fonction exponentielle sur chaque borne :
+$\exp(\hat{\beta}_3 \pm 1,96 \times \widehat{\sigma}_{\hat{\beta}_3})$.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -830,12 +525,14 @@ lapply(
 ```{webr}
 #| envir: baser
 #| autorun: true
-modele_q8_best_aic <- MASS::glm.nb(
-  formula = Effectifs ~ 1 + Weight:Site:Conditions,
-  data = data_fourmis
-)
-summary(modele_q8_best_aic)
-BIC(modele_q8_best_aic)
+beta_prog <- coef(modele_poisson)["programme"]
+se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
+
+# Rate ratio ajusté
+exp(beta_prog)
+
+# Intervalle de confiance à 95 %
+exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
 ```
 
 ### Tidyverse
@@ -843,51 +540,28 @@ BIC(modele_q8_best_aic)
 ```{webr}
 #| envir: tdv
 #| autorun: true
-modele_q8_best_aic <- MASS::glm.nb(
-  formula = Effectifs ~ 1 + Weight:Site:Conditions,
-  data = data_fourmis
-)
-summary(modele_q8_best_aic)
-BIC(modele_q8_best_aic)
+beta_prog <- coef(modele_poisson)["programme"]
+se_prog <- summary(modele_poisson)$coefficients["programme", "Std. Error"]
+
+# Rate ratio ajusté
+exp(beta_prog)
+
+# Intervalle de confiance à 95 %
+exp(beta_prog + c(-1, 1) * 1.96 * se_prog)
 ```
 :::
 
-Son AIC vaut 986 et son BIC 1018.
+On obtient $RR = \exp(-0,479) \approx 0,62$ avec un IC à 95 % de
+$[0,50\ ;\ 0,76]$. À statut tabagique et âge égaux, le programme est donc
+associé à environ 38 % de crises en moins, et cet effet est significatif
+(l'IC ne contient pas 1).
 
-**Modèle binomial négatif sélectionné par le BIC**
-
-::: {.panel-tabset group="language"}
-### Base R
-
-```{webr}
-#| envir: baser
-#| autorun: true
-modele_q8_best_bic <- MASS::glm.nb(
-  formula = Effectifs ~ 1 + Weight:Site,
-  data = data_fourmis
-)
-summary(modele_q8_best_bic)
-BIC(modele_q8_best_bic)
-```
-
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-modele_q8_best_bic <- MASS::glm.nb(
-  formula = Effectifs ~ 1 + Weight:Site,
-  data = data_fourmis
-)
-summary(modele_q8_best_bic)
-BIC(modele_q8_best_bic)
-```
-:::
-
-Son AIC vaut 997 et son BIC 1016.
-
-Evidemment l’AIC du premier est inférieur à celui du second, et
-inversement pour le BIC.
+Le rate ratio ajusté est plus éloigné de 1 que le rate ratio brut de la
+[question 3](#question-3) ($0,71$). C'est la conséquence attendue de la confusion mise en
+évidence à la [question 3](#question-3) : le programme a recruté davantage de fumeurs actuels
+et de patients un peu plus âgés, qui font plus de crises ; cette composition
+défavorable masquait en partie l'effet du programme dans la comparaison
+brute.
 
 :::
 
@@ -895,25 +569,36 @@ inversement pour le BIC.
 
 ## Question 9
 
-Etant donné l’avis des experts, il semble important que le modèle tienne compte des
-conditions d’humidité. Quel modèle final retenir ?
+Quel est le rate ratio associé à un écart d'âge de 10 ans ?
 
 ::: {.content-visible when-meta="is_answer_print_9"}
 
 ::: answer
 
-Le meilleur modèle de Poisson au sens de l’AIC et du BIC dépend de
-`Weight:Site:Conditions`. Il fait donc intervenir les conditions
-d’humidité.
+Pour une variable quantitative, l'effet se lit par tranche : le rate ratio pour
+un écart de 10 ans vaut $\exp(10 \times \hat{\beta}_4)$.
 
-Le meilleur modèle binomial négatif au sens de l’AIC fait intervenir les
-mêmes variables. Celui au sens du BIC fait intervenir `Weight:Site` et
-ne dépend pas des conditions.
+::: {.panel-tabset group="language"}
+### Base R
 
-En comparant, le modèle de Poisson avec `Weight:Site:Conditions` et le
-modèle binomial négatif avec les mêmes variables : les critères AIC et
-BIC nous conduisent tous deux au second choix : le meilleur modèle
-binomal négatif au sens de l'AIC.
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(10 * coef(modele_poisson)["age"])
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(10 * coef(modele_poisson)["age"])
+```
+:::
+
+On obtient $\exp(10 \times 0,019) \approx 1,21$ :  à statut tabagique et programme
+égaux, le nombre attendu de crises augmente d'environ 21 % par tranche de 10
+ans d'âge supplémentaires.
 
 :::
 
@@ -921,53 +606,43 @@ binomal négatif au sens de l'AIC.
 
 ## Question 10
 
-Ecrire l’équation du modèle retenu suivant les différents sites et les conditions de
-recueil.
+Calculer le rate ratio fumeur actuel vs ancien fumeur.
 
 ::: {.content-visible when-meta="is_answer_print_10"}
 
 ::: answer
 
-Le modèle sélectionné de la variables s'écrit :
+Les deux modalités interviennent dans le modèle par rapport à la même référence
+($\texttt{Non\_fumeur}$) : le rate ratio entre elles s'obtient par différence
+des coefficients, puis exponentiation :
+$\exp(\hat{\beta}_2 - \hat{\beta}_1)$.
 
-$$
-\begin{align*}
-\texttt{Effectifs}&|(\texttt{Weight}, \texttt{Site},\texttt{Conditions}) \sim NB(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions}), \theta)
-\end{align*}
-$$
+::: {.panel-tabset group="language"}
+### Base R
 
-avec
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(
+  coef(modele_poisson)["tabacActuel"] -
+    coef(modele_poisson)["tabacAncien"]
+)
+```
 
-$$
-\begin{align*}
-\textrm{log}\left(\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})\right) = &\ \ \ \ \ 
-\beta_0 \\ 
-&+\beta_{1}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FLWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}}  \\
-&+\beta_{2}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}}  \\
-&+\beta_{3}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}} \\
-&+\beta_{4}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Dry}} \\
-&+\beta_{5}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FLWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
-&+\beta_{6}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{FTWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}}  \\
-&+\beta_{7}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{GPWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
-&+\beta_{8}\texttt{Weight}\textbf{1}_{\texttt{Site}=\texttt{INWT}}\textbf{1}_{\texttt{Conditions}=\texttt{Wet}} \\
-\end{align*}
-$$
+### Tidyverse
 
-On estime que $\theta$ par $\hat{\theta}\approx 16,25$
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(
+  coef(modele_poisson)["tabacActuel"] -
+    coef(modele_poisson)["tabacAncien"]
+)
+```
+:::
 
-On peut représenter les estimations de
-$\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})$ dans un
-tableau à double entrée.
-
-|   | $\texttt{Conditions}=\texttt{"Dry"}$ | $\texttt{Conditions}=\texttt{"Wet"}$ |
-|------------------------|------------------------|------------------------|
-| $\texttt{Site}=\texttt{"FLWT"}$ | $\exp(1.761+0.101\texttt{Weight})$ | $\exp(1.761+0.099\texttt{Weight})$ |
-| $\texttt{Site}=\texttt{"FTWT"}$ | $\exp(1.761+0.048\texttt{Weight})$ | $\exp(1.761+0.010\texttt{Weight})$ |
-| $\texttt{Site}=\texttt{"GPWT"}$ | $\exp(1.761+0.034\texttt{Weight})$ | $\exp(1.761+0.048\texttt{Weight})$ |
-| $\texttt{Site}=\texttt{"INWT"}$ | $\exp(1.761+0.063\texttt{Weight})$ | $\exp(1.761+0.109\texttt{Weight})$ |
-
-: Estimations de
-$\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})$
+On obtient $\exp(0,694 - 0,220) \approx 1,61$ : à programme et âge égaux, un
+fumeur actuel a en moyenne environ 61 % de crises en plus qu'un ancien fumeur.
 
 :::
 
@@ -975,24 +650,16 @@ $\lambda(\texttt{Weight}, \texttt{Site},\texttt{Conditions})$
 
 ## Question 11
 
-D’après le modèle sélectionné, quelle est la probabilité d’observer plus de 15 espèces
-sur un sol de type $\texttt{INWT}$ par temps sec, basé sur un échantillon de terre qui pèse
-10 kg ? Même question si le temps est humide.
+Réaliser le test d'adéquation du modèle fondé sur la déviance.
 
 ::: {.content-visible when-meta="is_answer_print_11"}
 
 ::: answer
 
-On réalise une prédiction pour 
-$\texttt{Weight}=10$, $\texttt{Site}=\textrm{"}\texttt{INWT}\textrm{"}$
-et $\texttt{Conditions}=\textrm{"}\texttt{Dry}\textrm{"}$
-afin d'obtenir les valeur de la moyenne $\lambda$ de
-la loi binomiale négative avec la fonction `predict`.
-
-La probabilité d’observer plus de 15 espèces s’obtient ensuite grâce à
-la fonction de répartition d’une loi binomiale négative sous {{< iconify logos:r-lang >}} (fonction
-`pnbinom`) dans laquelle $\lambda$ joue le rôle de la moyenne $\mu$ et
-$\theta$ joue le rôle de la taille d’échantillon `size`.
+Si le modèle de Poisson est adéquat, la déviance résiduelle $D$ suit
+approximativement une loi du $\chi^2$ à $n - p$ degrés de liberté (où $n$ est
+le nombre d'observations et $p$ le nombre de paramètres estimés). Une valeur de
+$D$ très supérieure à ce que prévoit cette loi signale un mauvais ajustement.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -1000,12 +667,15 @@ $\theta$ joue le rôle de la taille d’échantillon `size`.
 ```{webr}
 #| envir: baser
 #| autorun: true
-lambda <- predict(
-  object = modele_q8_best_aic,
-  newdata = data.frame(Site="INWT",Conditions="Dry",Weight=10),
-  type = "response"
-)
-1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+# Déviance résiduelle et degrés de liberté
+deviance(modele_poisson)
+df.residual(modele_poisson)
+
+# Quantile à 95 % du chi2 à n - p degrés de liberté
+qchisq(0.95, df.residual(modele_poisson))
+
+# p-valeur du test d'adéquation
+1 - pchisq(deviance(modele_poisson), df.residual(modele_poisson))
 ```
 
 ### Tidyverse
@@ -1013,19 +683,47 @@ lambda <- predict(
 ```{webr}
 #| envir: tdv
 #| autorun: true
-lambda <- predict(
-  object = modele_q8_best_aic,
-  newdata = data.frame(Site="INWT",Conditions="Dry",Weight=10),
-  type = "response"
-)
-1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+# Déviance résiduelle et degrés de liberté
+deviance(modele_poisson)
+df.residual(modele_poisson)
+
+# Quantile à 95 % du chi2 à n - p degrés de liberté
+qchisq(0.95, df.residual(modele_poisson))
+
+# p-valeur du test d'adéquation
+1 - pchisq(deviance(modele_poisson), df.residual(modele_poisson))
 ```
 :::
 
-Cette probabilité est de 0.19.
+On obtient $D = 343,5$ pour $n - p = 195$ degrés de liberté. Sous $H_0$
+(modèle adéquat), le quantile à 95 % du $\chi^2(195)$ vaut 228,6 et la
+$p$-valeur vaut $1 - \texttt{pchisq}(343,5,\ 195) \approx 3 \times 10^{-10}$ :
+on rejette l'adéquation du modèle de Poisson aux données.
 
-Pour $\texttt{Weight}=10$, $\texttt{Site}=\textrm{"}\texttt{INWT}\textrm{"}$
-et $\texttt{Conditions}=\textrm{"}\texttt{Wet}\textrm{"}$,
+Cette approximation repose sur de grands comptages conditionnels (et non
+simplement $n$ grand, contrairement aux autres tests de déviance du cours).
+Avec une moyenne d'environ 1,9 crise par patient, plutôt modeste, cette
+$p$-valeur doit être considérée comme indicative. La [question suivante](#question-12) propose
+une autre lecture du même symptôme : la surdispersion.
+
+:::
+
+:::
+
+## Question 12
+
+Calculer l'estimation du paramètre de dispersion
+$\hat{\phi} = \frac{1}{n-p} \sum_{i=1}^{n} \frac{(y_i - \hat{\mu}_i)^2}{\hat{\mu}_i}$.
+Comment l'interpréter ? On rappelle que sous l'hypothèse que $\phi = 1$,
+$\hat{\phi}$ suit asymptotiquement une $\mathcal{N}(1,\ 2/n)$. Tester cette
+hypothèse.
+
+::: {.content-visible when-meta="is_answer_print_12"}
+
+::: answer
+
+Le paramètre de dispersion $\hat{\phi}$ est la moyenne sur tout l'échantillon des ratios entre chaque écart quadratique observé et la variance théorique attendue sous la loi de Poisson $\hat{\mu_{i}}$. Il mesure ainsi combien de fois, en moyenne, la dispersion réelle des données autour du modèle est plus grande (ou plus petite) que celle prévue par la théorie (une valeur de 1 indiquant une adéquation parfaite et valide le modèle, $\hat{\phi} > 1$ signale une surdispersion).
+
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -1033,12 +731,19 @@ et $\texttt{Conditions}=\textrm{"}\texttt{Wet}\textrm{"}$,
 ```{webr}
 #| envir: baser
 #| autorun: true
-lambda <- predict(
-  object = modele_q8_best_aic,
-  newdata = data.frame(Site="INWT",Conditions="Wet",Weight=10),
-  type = "response"
-)
-1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+y <- data_crises_asthme$crises
+mu <- fitted(modele_poisson)
+
+# Estimation du paramètre de dispersion
+phi <- sum((y - mu)^2 / mu) / (nrow(data_crises_asthme) - length(coef(modele_poisson)))
+phi
+
+# Statistique de test : (phi_chapeau - 1) / sqrt(2/n) ~ N(0,1) sous H0
+stat <- (phi - 1) / sqrt(2 / nrow(data_crises_asthme))
+stat
+
+# p-valeur du test bilatéral
+2 * (1 - pnorm(stat))
 ```
 
 ### Tidyverse
@@ -1046,17 +751,300 @@ lambda <- predict(
 ```{webr}
 #| envir: tdv
 #| autorun: true
-lambda <- predict(
-  object = modele_q8_best_aic,
-  newdata = data.frame(Site="INWT",Conditions="Wet",Weight=10),
-  type = "response"
-)
-1-pnbinom(q = 14, size = modele_q8_best_aic$theta, mu = lambda)
+y <- data_crises_asthme$crises
+mu <- fitted(modele_poisson)
+
+# Estimation du paramètre de dispersion
+phi <- sum((y - mu)^2 / mu) / (nrow(data_crises_asthme) - length(coef(modele_poisson)))
+phi
+
+# Statistique de test : (phi_chapeau - 1) / sqrt(2/n) ~ N(0,1) sous H0
+stat <- (phi - 1) / sqrt(2 / nrow(data_crises_asthme))
+stat
+
+# p-valeur du test bilatéral
+2 * (1 - pnorm(stat))
 ```
 :::
 
-La probabilité est de 0.66.
+On obtient $\hat{\phi} = 1,59$ : la variance conditionnelle est environ 1,6
+fois celle prévue par le modèle de Poisson, qui suppose $\phi = 1$. La
+statistique de test vaut $(1,59 - 1)/\sqrt{2/200} \approx 5,9$, très au-delà
+des quantiles raisonnables d'une $\mathcal{N}(0,1)$ : la $p$-valeur bilatérale
+vaut $2(1 - \texttt{pnorm}(5,9)) \approx 3,6 \times 10^{-9}$. La
+surdispersion est donc significative.
+
+::: {.callout-note collapse="true"}
+### Remarque : test unilatéral
+
+Si l'on ne s'intéresse qu'à la surdispersion (on ne cherche pas à détecter une
+sous-dispersion $\hat{\phi} < 1$), le test unilatéral de $p$-valeur
+$1 - \texttt{pnorm}(5,9) \approx 1,8 \times 10^{-9}$ est plus puissant ; la
+conclusion est identique.
+:::
+
+:::
+
+:::
+
+## Question 13
+
+Quelles sont les conséquences d'une surdispersion sur les estimations des
+coefficients du modèle de Poisson ? Sur leurs erreurs standards ? Sur les
+$p$-valeurs des tests de significativité de Wald ?
+
+::: {.content-visible when-meta="is_answer_print_13"}
+
+::: answer
+
+- [Coefficients]{.underline} : ils restent asymptotiquement sans biais. La surdispersion
+  ne fausse donc pas l'estimation des effets (les rate ratios calculés
+  précédemment restent valables).
+- [Erreurs standards]{.underline} : elles sont sous-estimées par le modèle de
+  Poisson, qui ignore la variance excédentaire.
+- [$p$-valeurs]{.underline} : les intervalles de confiance sont trop étroits et les
+  $p$-valeurs des tests de Wald trop petites, avec un risque accru de
+  faux positifs (déclarer significatifs des effets qui ne le sont pas).
+
+Il faut donc corriger l'inférence, soit par une approche robuste
+(quasi-Poisson, [question 14](#question-14), soit en modélisant explicitement la
+surdispersion (binomiale négative, [question 15](#question-15)).
 
 :::
 
 :::
+
+## Question 14
+
+Mettre en œuvre le modèle quasi-Poisson. Quelles modifications cela apporte-t-il
+par rapport au modèle de Poisson précédent ?
+
+::: {.content-visible when-meta="is_answer_print_14"}
+
+::: answer
+
+On ajuste le même modèle avec `family = quasipoisson`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_quasi <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = quasipoisson,
+  data = data_crises_asthme
+)
+summary(modele_quasi)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_quasi <- glm(
+  formula = crises ~ tabac + programme + age,
+  family = quasipoisson,
+  data = data_crises_asthme
+)
+summary(modele_quasi)
+```
+:::
+
+On observe que :
+
+- les coefficients sont identiques à ceux du modèle de Poisson (l'estimation
+  ne dépend pas de $\phi$) : les interprétations en termes de rate ratios
+  sont donc inchangées ;
+- les erreurs standards sont multipliées par $\sqrt{\hat{\phi}} \approx
+  \sqrt{1,59}$ (par exemple $0,106 \to 0,134$ pour `programme`), et les tests
+  de Wald deviennent des tests de Student ; on retrouve l'estimation de
+  $\hat{\phi}$ dans la sortie ;
+- la vraisemblance n'est pas définie pour ce modèle : l'AIC vaut `NA`, la
+  déviance affichée recopie simplement celle du modèle de Poisson et le BIC
+  n'est pas calculable.
+
+:::
+
+:::
+
+## Question 15
+
+Ajuster à présent un modèle binomial négatif avec les mêmes covariables.
+Comparer la sortie avec celle du modèle de Poisson.
+
+::: {.content-visible when-meta="is_answer_print_15"}
+
+::: answer
+
+On utilise la fonction `glm.nb` du package `MASS`.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+modele_nb <- MASS::glm.nb(
+  formula = crises ~ tabac + programme + age,
+  data = data_crises_asthme
+)
+summary(modele_nb)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+modele_nb <- MASS::glm.nb(
+  formula = crises ~ tabac + programme + age,
+  data = data_crises_asthme
+)
+summary(modele_nb)
+```
+:::
+
+Le modèle binomial négatif introduit un paramètre de dispersion $\theta$, estimé
+ici à $\hat{\theta} \approx 2,98$ (erreur standard 0,86). Pour rappel, la
+variance d'une loi binomiale négative de moyenne $\lambda$ vaut
+$\lambda + \lambda^2/\theta$, contre $\lambda$ pour une loi de Poisson ; les
+deux coïncident pour $\theta = \infty$, ce qui est très loin d'être le cas ici.
+
+Les coefficients estimés sont assez proches de ceux du modèle de Poisson, donc
+les rate ratios calculés précédemment également. En revanche, les erreurs
+standards sont plus grandes : au final la significativité des variables est
+conservée, mais les $p$-valeurs du modèle de Poisson étaient sans doute trop
+optimistes (par exemple pour `programme` : $6,6 \times 10^{-6}$ sous Poisson
+contre $0,001$ sous binomiale négative).
+
+:::
+
+:::
+
+## Question 16
+
+Comparer les AIC et BIC des modèles. Comparer également le nombre de patients
+sans crise attendu sous chaque modèle, en le comparant avec le nombre observé.
+
+::: {.content-visible when-meta="is_answer_print_16"}
+
+::: answer
+
+On calcule les critères d'information (AIC, BIC) et on compare les effectifs de patients
+sans crise prédits par chaque modèle (somme des probabilités estimées
+$\mathbb{P}(Y_i = 0 \mid X = x_i)$) au nombre observé.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+AIC(modele_poisson, modele_quasi, modele_nb)
+BIC(modele_poisson, modele_nb)
+
+# Nombre de patients sans crise attendu sous chaque modèle
+sum(dpois(0, fitted(modele_poisson)))
+sum(dnbinom(0, mu = fitted(modele_nb), size = modele_nb$theta))
+
+# Nombre de patients sans crise observé
+sum(data_crises_asthme$crises == 0)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+AIC(modele_poisson, modele_quasi, modele_nb)
+BIC(modele_poisson, modele_nb)
+
+# Nombre de patients sans crise attendu sous chaque modèle
+sum(dpois(0, fitted(modele_poisson)))
+sum(dnbinom(0, mu = fitted(modele_nb), size = modele_nb$theta))
+
+# Nombre de patients sans crise observé
+sum(data_crises_asthme$crises == 0)
+```
+:::
+
+**Critères d'information** 
+
+On obtient AIC $= 743,6$ contre $719,5$, et
+BIC $= 760,1$ contre $739,3$ : les deux critères préfèrent le modèle binomial
+négatif. On ne peut pas calculer ces critères pour le modèle quasi-Poisson,
+puisque sa vraisemblance n'est pas définie.
+
+**Patients sans crise**
+
+Le modèle de Poisson prédit 38,5 patients sans crise,
+le modèle binomial négatif 52,3, pour 55 réellement observés : le modèle
+binomial négatif reproduit beaucoup mieux ce phénomène, là où le modèle de
+Poisson (dont la probabilité de zéro décroît très vite avec $\mu$)
+sous-estime fortement le nombre de zéros. À nouveau, le calcul de cette prévision pour un modèle
+quasi-Poisson est impossible, car ce dernier ne modélise pas la distribution conditionnelle du nombre de crise complètement.
+
+::: {.callout-note collapse="true"}
+### Complément : quasi-Poisson ou binomiale négative ?
+
+En pratique, les deux approches donnent des résultats à peu près comparables
+pour l'interprétation des coefficients. Mais le modèle binomial négatif a un
+avantage clair : il modélise complètement la distribution de $Y \mid X$, ce qui
+permet de calculer des probabilités comme $\mathbb{P}(Y = 0 \mid X)$, des AIC
+et des BIC. Le modèle quasi-Poisson, lui, « corrige » seulement la variance
+sans fournir de distribution complète. De ce point de vue, le modèle binomial
+négatif est préférable.
+:::
+
+:::
+
+:::
+
+## Question 17
+
+Conclure : le programme réduit-il le nombre de crises d'asthme, et si oui en
+quelle proportion ?
+
+::: {.content-visible when-meta="is_answer_print_17"}
+
+::: answer
+
+On retient le modèle binomial négatif, préféré aux critères AIC et BIC et
+meilleur pour reproduire le nombre de patients sans crise. On y lit le rate
+ratio de la variable `programme` et le test de significativité associé.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+exp(coef(modele_nb)["programme"])
+summary(modele_nb)$coefficients["programme", "Pr(>|z|)"]
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+exp(coef(modele_nb)["programme"])
+summary(modele_nb)$coefficients["programme", "Pr(>|z|)"]
+```
+:::
+
+Le rate ratio ajusté vaut $\exp(-0,447) \approx 0,64$, avec une $p$-valeur de
+0,001.
+
+À statut tabagique et âge égaux, les patients ayant suivi le
+programme d'éducation thérapeutique ont en moyenne 36 % de crises d'asthme en
+moins sur l'année de suivi, et cet effet est statistiquement significatif
+au seuil de 5 %.
+
+:::
+
+:::
+

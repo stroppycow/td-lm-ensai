@@ -29,6 +29,7 @@ project:
     - posts/td/td6-exo5.qmd
     - posts/td/td6-exo6.qmd
     - posts/td/td6-exo7.qmd
+    - posts/td/td6-exo8.qmd
   preview: 
     timeout: 3600
     navigate: false
