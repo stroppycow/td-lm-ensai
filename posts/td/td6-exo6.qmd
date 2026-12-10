@@ -4,7 +4,7 @@ lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
 params:
-  question_courante: 20
+  question_courante: 0
 format:
   live-html:
     code-background: true
@@ -713,19 +713,17 @@ une autre lecture du même symptôme : la surdispersion.
 ## Question 12
 
 Calculer l'estimation du paramètre de dispersion
-$\hat{\varphi} = \frac{1}{n-p} \sum_{i=1}^{n} \frac{(y_i - \hat{\mu}_i)^2}{\hat{\mu}_i}$.
-Comment l'interpréter ? On rappelle que sous l'hypothèse que $\varphi = 1$,
-$\hat{\varphi}$ suit asymptotiquement une $\mathcal{N}(1,\ 2/n)$. Tester cette
+$\hat{\phi} = \frac{1}{n-p} \sum_{i=1}^{n} \frac{(y_i - \hat{\mu}_i)^2}{\hat{\mu}_i}$.
+Comment l'interpréter ? On rappelle que sous l'hypothèse que $\phi = 1$,
+$\hat{\phi}$ suit asymptotiquement une $\mathcal{N}(1,\ 2/n)$. Tester cette
 hypothèse.
 
 ::: {.content-visible when-meta="is_answer_print_12"}
 
 ::: answer
 
-Le modèle de Poisson impose $\texttt{Var}(Y_i \mid X_i) = \mu_i$. Le paramètre
-de dispersion mesure l'écart entre la variance observée et cette variance
-théorique : $\hat{\varphi} = 1$ valide le modèle, $\hat{\varphi} > 1$ signale
-une surdispersion.
+Le paramètre de dispersion $\hat{\phi}$ est la moyenne sur tout l'échantillon des ratios entre chaque écart quadratique observé et la variance théorique attendue sous la loi de Poisson $\hat{\mu_{i}}$. Il mesure ainsi combien de fois, en moyenne, la dispersion réelle des données autour du modèle est plus grande (ou plus petite) que celle prévue par la théorie (une valeur de 1 indiquant une adéquation parfaite et valide le modèle, $\hat{\phi} > 1$ signale une surdispersion).
+
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -769,8 +767,8 @@ stat
 ```
 :::
 
-On obtient $\hat{\varphi} = 1,59$ : la variance conditionnelle est environ 1,6
-fois celle prévue par le modèle de Poisson, qui suppose $\varphi = 1$. La
+On obtient $\hat{\phi} = 1,59$ : la variance conditionnelle est environ 1,6
+fois celle prévue par le modèle de Poisson, qui suppose $\phi = 1$. La
 statistique de test vaut $(1,59 - 1)/\sqrt{2/200} \approx 5,9$, très au-delà
 des quantiles raisonnables d'une $\mathcal{N}(0,1)$ : la $p$-valeur bilatérale
 vaut $2(1 - \texttt{pnorm}(5,9)) \approx 3,6 \times 10^{-9}$. La
@@ -780,7 +778,7 @@ surdispersion est donc significative.
 ### Remarque : test unilatéral
 
 Si l'on ne s'intéresse qu'à la surdispersion (on ne cherche pas à détecter une
-sous-dispersion $\hat{\varphi} < 1$), le test unilatéral de $p$-valeur
+sous-dispersion $\hat{\phi} < 1$), le test unilatéral de $p$-valeur
 $1 - \texttt{pnorm}(5,9) \approx 1,8 \times 10^{-9}$ est plus puissant ; la
 conclusion est identique.
 :::
@@ -857,14 +855,14 @@ summary(modele_quasi)
 
 On observe que :
 
-- les **coefficients sont identiques** à ceux du modèle de Poisson (l'estimation
-  ne dépend pas de $\varphi$) : les interprétations en termes de rate ratios
+- les coefficients sont identiques à ceux du modèle de Poisson (l'estimation
+  ne dépend pas de $\phi$) : les interprétations en termes de rate ratios
   sont donc inchangées ;
-- les **erreurs standards sont multipliées par** $\sqrt{\hat{\varphi}} \approx
+- les erreurs standards sont multipliées par $\sqrt{\hat{\phi}} \approx
   \sqrt{1,59}$ (par exemple $0,106 \to 0,134$ pour `programme`), et les tests
   de Wald deviennent des tests de Student ; on retrouve l'estimation de
-  $\hat{\varphi}$ dans la sortie ;
-- la **vraisemblance n'est pas définie** pour ce modèle : l'AIC vaut `NA`, la
+  $\hat{\phi}$ dans la sortie ;
+- la vraisemblance n'est pas définie pour ce modèle : l'AIC vaut `NA`, la
   déviance affichée recopie simplement celle du modèle de Poisson et le BIC
   n'est pas calculable.
 
@@ -935,7 +933,7 @@ sans crise attendu sous chaque modèle, en le comparant avec le nombre observé.
 
 ::: answer
 
-On relève les critères d'information et on compare les effectifs de patients
+On calcule les critères d'information (AIC, BIC) et on compare les effectifs de patients
 sans crise prédits par chaque modèle (somme des probabilités estimées
 $\mathbb{P}(Y_i = 0 \mid X = x_i)$) au nombre observé.
 
@@ -973,16 +971,21 @@ sum(data_crises_asthme$crises == 0)
 ```
 :::
 
-**Critères d'information.** On obtient AIC $= 743,6$ contre $719,5$, et
+**Critères d'information** 
+
+On obtient AIC $= 743,6$ contre $719,5$, et
 BIC $= 760,1$ contre $739,3$ : les deux critères préfèrent le modèle binomial
 négatif. On ne peut pas calculer ces critères pour le modèle quasi-Poisson,
 puisque sa vraisemblance n'est pas définie.
 
-**Patients sans crise.** Le modèle de Poisson prédit 38,5 patients sans crise,
+**Patients sans crise**
+
+Le modèle de Poisson prédit 38,5 patients sans crise,
 le modèle binomial négatif 52,3, pour 55 réellement observés : le modèle
 binomial négatif reproduit beaucoup mieux ce phénomène, là où le modèle de
 Poisson (dont la probabilité de zéro décroît très vite avec $\mu$)
-sous-estime fortement le nombre de zéros.
+sous-estime fortement le nombre de zéros. À nouveau, le calcul de cette prévision pour un modèle
+quasi-Poisson est impossible, car ce dernier ne modélise pas la distribution conditionnelle du nombre de crise complètement.
 
 ::: {.callout-note collapse="true"}
 ### Complément : quasi-Poisson ou binomiale négative ?
@@ -1036,9 +1039,9 @@ summary(modele_nb)$coefficients["programme", "Pr(>|z|)"]
 Le rate ratio ajusté vaut $\exp(-0,447) \approx 0,64$, avec une $p$-valeur de
 0,001.
 
-**Conclusion.** À statut tabagique et âge égaux, les patients ayant suivi le
-programme d'éducation thérapeutique ont en moyenne **36 % de crises d'asthme en
-moins** sur l'année de suivi, et cet effet est **statistiquement significatif**
+À statut tabagique et âge égaux, les patients ayant suivi le
+programme d'éducation thérapeutique ont en moyenne 36 % de crises d'asthme en
+moins sur l'année de suivi, et cet effet est statistiquement significatif
 au seuil de 5 %.
 
 :::

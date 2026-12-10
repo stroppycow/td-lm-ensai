@@ -109,12 +109,11 @@ variable cible est $\texttt{satell}$ le comptage de nombre de limules mâles
 satellite. Les potentielles variables explicatives sont la couleur
 $\texttt{color}$, $\texttt{width}$ et $\texttt{weight}$ le poids de la femelle.
 
-La variable $\texttt{color}$ peut être vu comme catégorielle dans ce cas on
-s'intéressera à l'effet de passer d'une modalité à une autre sur la
-moyenne du nombre de limules mâles accrochées. Elle peut être également
-vu comme quantitative et dans ce cas on s'intéressera à l'effet de
-l'assombrissement d'une unité sur la moyenne du nombre de limules mâles
-accrochées.
+La variable $\texttt{color}$ peut être vue comme catégorielle : dans ce cas on
+s'intéresse à l'effet du passage d'une modalité à une autre sur la moyenne du
+nombre de limules mâles accrochés. Elle peut être également vue comme
+quantitative : on s'intéresse alors à l'effet d'un assombrissement d'une unité
+(c'est-à-dire d'un cran de couleur) sur cette moyenne.
 
 On peut mener une courte étude descriptive.
 
@@ -149,10 +148,32 @@ GGally::ggpairs(
 ```
 :::
 
-Graphiquement, on remarque que les variables $\texttt{width}$ et $\texttt{weight}$ sont
-très corrélées. Pour éviter des problème de multicolinéarité et
-améliorer la qualité des estimations, on choisit de retirer la variable
-$\texttt{width}$ dans les futures modèles.
+On peut aussi quantifier cette liaison en calculant le coefficient de
+corrélation linéaire entre $\texttt{width}$ et $\texttt{weight}$.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+cor(data_crabs$width, data_crabs$weight)
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+cor(data_crabs$width, data_crabs$weight)
+```
+:::
+
+Graphiquement et numériquement, les variables $\texttt{width}$ et
+$\texttt{weight}$ sont très corrélées (coefficient de corrélation linéaire
+d'environ 0,89). Pour éviter des problèmes de multicolinéarité et améliorer la
+qualité des estimations, on choisit de retirer la variable $\texttt{width}$
+dans les futurs modèles.
 
 On estime les différents modèles.
 
@@ -272,16 +293,70 @@ summary(modele_nb_num)
 ```
 :::
 
-Pour la modélisation avec loglinéaire de Poisson, la déviance est
-beaucoup plus élevée que le nombre de degré de liberté même pour le cas
-le plus favorable ou $\texttt{color}$ est intégré comme variable quantitative. Il
-ya sans doute un problème de surdispersion, l'hypothèse que la moyenne
-est égale à la variance dans la modélisation de Poisson n'est sans doute
-pas vérifiée.
+**Qualité des ajustements** 
 
-L'ajustement avec le modèle binomial négatif est meilleur (en regardant
-les déviances et l'AIC) surtout en considérant $\texttt{color}$ comme
-quantitative qui ne semble pas significative au final.
+On compare les quatre modèles à l'aide de l'AIC,
+complété par les déviances résiduelles pour les modèles de Poisson.
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+AIC(modele_poisson_factor, modele_poisson_num, modele_nb_factor, modele_nb_num)
+
+# Déviances résiduelles des modèles de Poisson
+deviance(modele_poisson_factor)
+df.residual(modele_poisson_factor)
+deviance(modele_poisson_num)
+df.residual(modele_poisson_num)
+
+# Nombre de femelles sans satellite : observé vs prédit par le meilleur modèle
+sum(data_crabs$satell == 0)
+sum(dnbinom(0, size = modele_nb_num$theta, mu = fitted(modele_nb_num)))
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+AIC(modele_poisson_factor, modele_poisson_num, modele_nb_factor, modele_nb_num)
+
+# Déviances résiduelles des modèles de Poisson
+deviance(modele_poisson_factor)
+df.residual(modele_poisson_factor)
+deviance(modele_poisson_num)
+df.residual(modele_poisson_num)
+
+# Nombre de femelles sans satellite : observé vs prédit par le meilleur modèle
+sum(data_crabs$satell == 0)
+sum(dnbinom(0, size = modele_nb_num$theta, mu = fitted(modele_nb_num)))
+```
+:::
+
+Pour le modèle log-linéaire de Poisson, la déviance résiduelle vaut environ 553
+pour 170 degrés de liberté (551,8 pour 168 avec $\texttt{color}$ en facteur),
+très loin de ce qu'attendrait une loi du $\chi^2$ à ces degrés de liberté :
+l'hypothèse d'égalité entre la moyenne et la variance n'est manifestement pas
+vérifiée, il y a surdispersion.
+
+Le modèle binomial négatif améliore nettement l'ajustement (AIC d'environ 754
+à 758, contre 914 à 917 pour le Poisson). Dans les deux familles, le modèle
+utilisant $\texttt{color}$ comme variable quantitative est préféré à l'AIC.
+Dans le meilleur modèle (binomial négatif, $\texttt{color}$ quantitative), le
+coefficient de $\texttt{color}$ n'est de toute façon pas significatif
+($\hat{\beta} = -0,17$, $p = 0,15$) : une fois le poids pris en compte, la
+couleur (c'est-à-dire l'âge) ne diminue pas de manière significative le
+nombre attendu de satellites. En revanche, l'effet du poids est très
+significatif : $\exp(0,71) \approx 2,0$, c'est-à-dire qu'un kilogramme de plus
+est associé à un nombre attendu de satellites environ deux fois plus élevé.
+
+Un premier examen des zéros laisse présager une difficulté : sur les 173
+femelles, 62 n'ont aucun satellite, alors que le modèle binomial négatif n'en
+prédit qu'environ 50. C'est le symptôme d'une inflation de zéros, que la
+question 2 va traiter.
 
 On peut étudier la distribution empirique de $\texttt{satell}$ par rapport à la
 distribution prédite par le modèle `modele_nb_num` pour analyser la
@@ -397,27 +472,26 @@ Améliorer la modélisation en tenant compte de l’inflation de zéros.
 ::: {.content-visible when-meta="is_answer_print_2"}
 ::: answer
 
-On peut essayer de mettre en place un modèle à inflation de zéros dans
-le modèle binomial négatif pour améliorer les prédictions. Pour se
-faire, on utilise la fonction `zeroinfl` du package `pscl`.
+On peut essayer de mettre en place un modèle à inflation de zéros pour
+améliorer les prédictions. L'idée est de modéliser la réponse comme un mélange
+de deux populations :
 
-::: {.panel-tabset group="language"}
-### Base R
+- une partie des femelles n'aurait « structurellement » aucun satellite ; on
+  modélise la probabilité $\pi_i$ d'appartenir à cette population par une
+  régression logistique ;
+- pour les autres, le nombre de satellites suit une loi de comptage (ici une
+  binomiale négative, pour tenir compte de la surdispersion constatée à la
+  question 1).
 
-```{webr}
-#| envir: baser
-#| autorun: true
-?pscl::zeroinfl()
-```
+On ajuste ce modèle avec la fonction `zeroinfl` du package `pscl`. Sa formule
+se lit `comptage | zéros` : à gauche de la barre, les covariables de la partie
+comptage ; à droite, celles de la partie zéros.
 
-### Tidyverse
-
-```{webr}
-#| envir: tdv
-#| autorun: true
-?pscl::zeroinfl()
-```
-:::
+Après différents essais, le meilleur choix de variables semble être
+`satell ~ weight | weight + as.numeric(color)` : la probabilité d'avoir 0
+satellite dépend du poids et de la couleur (vue comme quantitative), tandis
+que la partie comptage ne fait intervenir que le poids — la couleur n'était
+pas significative dans le modèle binomial négatif de la [question 1](#question-1).
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -426,7 +500,7 @@ faire, on utilise la fonction `zeroinfl` du package `pscl`.
 #| envir: baser
 #| autorun: true
 modele_zeroinfl <- pscl::zeroinfl(
-  formula = satell ~ weight + as.numeric(color) | weight + as.numeric(color),
+  formula = satell ~ weight | weight + as.numeric(color),
   data = data_crabs,
   dist = "negbin"
 )
@@ -439,13 +513,58 @@ summary(modele_zeroinfl)
 #| envir: tdv
 #| autorun: true
 modele_zeroinfl <- pscl::zeroinfl(
-  formula = satell ~ weight + as.numeric(color) | weight + as.numeric(color),
+  formula = satell ~ weight | weight + as.numeric(color),
   data = data_crabs,
   dist = "negbin"
 )
 summary(modele_zeroinfl)
 ```
 :::
+
+Dans la partie « zéros » (régression logistique),
+le poids ($\hat{\gamma} = -1,75$, $p < 0,001$) et la couleur
+($\hat{\gamma} = 0,60$, $p = 0,02$) sont significatifs : les femelles plus
+lourdes ont une probabilité plus faible d'être sans satellite
+« structurellement », tandis que les femelles plus sombres
+l'ont plus élevée. Dans la partie « comptage », seul le poids intervient, avec
+un effet au bord de la significativité ($\hat{\beta} = 0,22$, $p = 0,054$).
+
+On compare les AIC et le
+nombre de femelles sans satellite prédit par chaque modèle pour évaluer le gain par rapport au modèle binomial négatif..
+
+::: {.panel-tabset group="language"}
+### Base R
+
+```{webr}
+#| envir: baser
+#| autorun: true
+AIC(modele_nb_num, modele_zeroinfl)
+
+# Nombre de femelles sans satellite
+sum(data_crabs$satell == 0)                                # observé
+sum(dnbinom(0, size = modele_nb_num$theta,                 # binomiale négative
+            mu = fitted(modele_nb_num)))
+sum(predict(modele_zeroinfl, type = "prob", at = 0:15)[, 1])  # inflation de zéros
+```
+
+### Tidyverse
+
+```{webr}
+#| envir: tdv
+#| autorun: true
+AIC(modele_nb_num, modele_zeroinfl)
+
+# Nombre de femelles sans satellite
+sum(data_crabs$satell == 0)                                # observé
+sum(dnbinom(0, size = modele_nb_num$theta,                 # binomiale négative
+            mu = fitted(modele_nb_num)))
+sum(predict(modele_zeroinfl, type = "prob", at = 0:15)[, 1])  # inflation de zéros
+```
+:::
+
+L'AIC passe d'environ 754 à 711 : l'inflation de zéros améliore clairement le
+modèle. Surtout, le modèle prédit désormais environ 62 femelles sans satellite,
+en accord avec les 62 observées, contre 50 seulement sous binomiale négative.
 
 ::: {.panel-tabset group="language"}
 ### Base R
@@ -524,7 +643,10 @@ ggplot2::ggplot(
 ```
 :::
 
-La répartition des petites valeurs est mieux modélisée.
+La répartition des petites valeurs est nettement mieux modélisée : le gain par
+rapport au modèle binomial négatif de la [question 1](#question-1) est visible précisément là
+où ce dernier échouait, sur les petits nombres de satellites.
+
 
 :::
 :::
