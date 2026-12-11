@@ -330,7 +330,7 @@ On ajuste ce modèle avec la fonction `glm`.
 #| autorun: true
 modele_poisson <- glm(
   formula = crises ~ tabac + programme + age,
-  family = poisson,
+  family = poisson(link = "log"),
   data = data_crises_asthme
 )
 summary(modele_poisson)
@@ -343,7 +343,7 @@ summary(modele_poisson)
 #| autorun: true
 modele_poisson <- glm(
   formula = crises ~ tabac + programme + age,
-  family = poisson,
+  family = poisson(link = "log"),
   data = data_crises_asthme
 )
 summary(modele_poisson)
@@ -410,7 +410,7 @@ liberté est la différence de dimension entre les deux modèles (ici 2).
 #| autorun: true
 modele_sans_tabac <- glm(
   formula = crises ~ programme + age,
-  family = poisson,
+  family = poisson(link = "log"),
   data = data_crises_asthme
 )
 anova(modele_sans_tabac, modele_poisson, test = "Chisq")
@@ -423,7 +423,7 @@ anova(modele_sans_tabac, modele_poisson, test = "Chisq")
 #| autorun: true
 modele_sans_tabac <- glm(
   formula = crises ~ programme + age,
-  family = poisson,
+  family = poisson(link = "log"),
   data = data_crises_asthme
 )
 anova(modele_sans_tabac, modele_poisson, test = "Chisq")
@@ -800,7 +800,7 @@ $p$-valeurs des tests de significativité de Wald ?
 - [Coefficients]{.underline} : ils restent asymptotiquement sans biais. La surdispersion
   ne fausse donc pas l'estimation des effets (les rate ratios calculés
   précédemment restent valables).
-- [Erreurs standards]{.underline} : elles sont sous-estimées par le modèle de
+- [Erreurs standards (estimation des écarts-type)]{.underline} : elles sont sous-estimées par le modèle de
   Poisson, qui ignore la variance excédentaire.
 - [$p$-valeurs]{.underline} : les intervalles de confiance sont trop étroits et les
   $p$-valeurs des tests de Wald trop petites, avec un risque accru de
