@@ -4,7 +4,7 @@ lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
 params:
-  question_courante: 0
+  question_courante: 2
 format:
   live-html:
     code-background: true
@@ -54,6 +54,7 @@ couleur est un signe de l’âge de la limule, cette dernière ayant tendance
 On cherche à modéliser le nombre $\texttt{satell}$ en fonction des variables à disposition.
 
 ## Question 1
+
 
 Mettre en oeuvre un modèle log-linéaire de Poisson et un modèle binomial négatif.
 Evaluer leur qualité. On pourra en particulier discuter de la pertinence de considérer
@@ -308,9 +309,12 @@ AIC(modele_poisson_factor, modele_poisson_num, modele_nb_factor, modele_nb_num)
 
 # Déviances résiduelles des modèles de Poisson
 deviance(modele_poisson_factor)
-df.residual(modele_poisson_factor)
+qchisq(0.95, df = df.residual(modele_poisson_factor))
 deviance(modele_poisson_num)
-df.residual(modele_poisson_num)
+qchisq(0.95, df = df.residual(modele_poisson_num))
+deviance(modele_nb_num)
+qchisq(0.95, df = df.residual(modele_nb_num))
+
 
 # Nombre de femelles sans satellite : observé vs prédit par le meilleur modèle
 sum(data_crabs$satell == 0)

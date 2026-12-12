@@ -4,7 +4,7 @@ lang: fr
 author: "Théo Leroy"
 date: "27 novembre 2026"
 params:
-  question_courante: 0
+  question_courante: 17
 format:
   live-html:
     code-background: true
@@ -38,12 +38,15 @@ custom-callout:
 {{< include ./../../_extensions/conditionnal.qmd >}}
 {{< include ./../../_extensions/r-wasm/live/_knitr.qmd >}}
 
+
+
 Un service de pneumologie veut savoir si un
 programme d’éducation thérapeutique réduit le nombre de crises d’asthme. 200 patients
 asthmatiques adultes ont tous été suivis pendant 12 mois. La variable réponse est le nombre
 de crises survenues pendant cette année de suivi. Le fichier
 [`crises_asthme.csv`](./../../data/crises_asthme.csv) (données
 simulées) contient une ligne par patient et les variables suivantes : 
+
 
 - $\texttt{tabac}$ (qualitative à 3 modalités : $\texttt{Non\_fumeur}$, $\texttt{Ancien}$ , $\texttt{Actuel}$) ;
 - $\texttt{programme}$ (binaire : 1 si le patient a suivi le
